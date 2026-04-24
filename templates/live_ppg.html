@@ -1,0 +1,385 @@
+{% extends "layout_base.html" %}
+
+{% block title %}Live PPG Test | Epilepsy Care{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Live PPG Test: {{ patient.name }}</div>
+    <div class="page-subtitle">
+      Patient ID {{ patient.id }} &bull; Real-time photoplethysmography (PPG) sensor reading.
+    </div>
+  </div>
+  <div class="btn-row">
+    <a href="/patients/{{ patient.id }}" class="btn btn-secondary">Back to Patient</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">PPG Sensor Connection</div>
+    <div class="muted">Connect MAX30100 sensor to COM3 before starting</div>
+  </div>
+  
+  <div class="soft-card" style="margin-bottom: 1.5rem; padding: 1.5rem;">
+    <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;">
+      <div class="pill" id="connectionStatus">
+        <span class="pulse-dot"></span>
+        Ready to connect
+      </div>
+      <div class="muted" id="sensorInfo">Arduino MAX30100 on COM3</div>
+    </div>
+    
+    <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+      <button type="button" class="btn" id="startBtn" onclick="startPPG()">Start PPG Reading</button>
+      <button type="button" class="btn btn-secondary" id="stopBtn" onclick="stopPPG()" disabled>Stop & Save</button>
+      <button type="button" class="btn btn-outline" onclick="testConnection()">Test Connection</button>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">Real-time PPG Signal</div>
+    <div class="muted">
+      <span id="readingStatus">Place finger on sensor and click 'Start PPG Reading'</span>
+    </div>
+  </div>
+  
+  <div style="background: #020617; border-radius: 0.75rem; padding: 1rem; margin-bottom: 1rem;">
+    <canvas id="ppgChart" style="width: 100%; height: 400px; display: block;"></canvas>
+  </div>
+  
+  <div class="stat-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-top: 1rem;">
+    <div class="stat-card" style="background: linear-gradient(135deg, #3b82f6, #2563eb); color: white;">
+      <div class="stat-label" style="color: rgba(255,255,255,0.9);">Heart Rate (Filtered)</div>
+      <div class="stat-value" id="hrValue" style="color: white; font-size: 2rem;">—</div>
+      <div class="muted" id="hrRaw" style="color: rgba(255,255,255,0.7); font-size: 0.875rem;">Raw: —</div>
+    </div>
+    <div class="stat-card" style="background: linear-gradient(135deg, #8b5cf6, #7c3aed); color: white;">
+      <div class="stat-label" style="color: rgba(255,255,255,0.9);">SpO2 (Filtered)</div>
+      <div class="stat-value" id="spo2Value" style="color: white; font-size: 2rem;">—</div>
+      <div class="muted" id="spo2Raw" style="color: rgba(255,255,255,0.7); font-size: 0.875rem;">Raw: —</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">IR Signal</div>
+      <div class="stat-value" id="irValue">—</div>
+      <div class="muted" id="irStatus">Waiting...</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Red Signal</div>
+      <div class="stat-value" id="redValue">—</div>
+      <div class="muted" id="redStatus">Waiting...</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Samples</div>
+      <div class="stat-value" id="sampleCount">0</div>
+      <div class="muted" id="duration">0s</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Status</div>
+      <div class="stat-value" id="signalQuality" style="font-size: 1.2rem;">—</div>
+      <div class="muted" id="qualityText">No data</div>
+    </div>
+  </div>
+</div>
+
+<div class="card" id="instructionsCard">
+  <div class="card-header">
+    <div class="card-title">Instructions</div>
+  </div>
+  <ol style="margin: 0; padding-left: 1.5rem; line-height: 1.8;">
+    <li>Ensure MAX30100 sensor is connected to Arduino Uno on COM3</li>
+    <li>Place patient's finger firmly on the sensor</li>
+    <li>Click "Start PPG Reading" to begin data collection</li>
+    <li>Keep finger steady for at least 30 seconds for accurate readings</li>
+    <li>Click "Stop & Save" when finished to generate report</li>
+  </ol>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  let ppgChart;
+  let isReading = false;
+  let readingInterval;
+  let dataBuffer = { ir: [], red: [], timestamps: [] };
+  let startTime = null;
+  let sampleCount = 0;
+  
+  // Initialize chart
+  const ctx = document.getElementById('ppgChart').getContext('2d');
+  ppgChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      datasets: [
+        {
+          label: 'IR PPG',
+          data: [],
+          borderColor: '#e63946',
+          backgroundColor: 'rgba(230, 57, 70, 0.1)',
+          borderWidth: 2,
+          pointRadius: 0,
+          tension: 0.4
+        },
+        {
+          label: 'Red PPG',
+          data: [],
+          borderColor: '#06d6a0',
+          backgroundColor: 'rgba(6, 214, 160, 0.1)',
+          borderWidth: 2,
+          pointRadius: 0,
+          tension: 0.4
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: {
+        intersect: false,
+        mode: 'index'
+      },
+      plugins: {
+        legend: {
+          display: true,
+          position: 'top'
+        },
+        tooltip: {
+          enabled: true
+        }
+      },
+      scales: {
+        x: {
+          type: 'linear',
+          display: true,
+          title: {
+            display: true,
+            text: 'Time (s)'
+          },
+          grid: {
+            color: 'rgba(255, 255, 255, 0.1)'
+          }
+        },
+        y: {
+          display: true,
+          title: {
+            display: true,
+            text: 'PPG Value'
+          },
+          grid: {
+            color: 'rgba(255, 255, 255, 0.1)'
+          }
+        }
+      }
+    }
+  });
+  
+  async function testConnection() {
+    const statusEl = document.getElementById('connectionStatus');
+    statusEl.innerHTML = '<span class="pulse-dot"></span> Testing...';
+    
+    try {
+      const response = await fetch(`/api/ppg/test-connection?patient_id={{ patient.id }}`);
+      const data = await response.json();
+      
+      if (data.status === 'connected') {
+        statusEl.innerHTML = '<span class="pulse-dot" style="background: #06d6a0;"></span> Connected';
+        alert('✓ Connection successful! Sensor is ready.');
+      } else {
+        statusEl.innerHTML = '<span class="pulse-dot" style="background: #e63946;"></span> Connection failed';
+        alert('✗ Connection failed: ' + (data.message || 'Check sensor connection'));
+      }
+    } catch (error) {
+      statusEl.innerHTML = '<span class="pulse-dot" style="background: #e63946;"></span> Error';
+      alert('Error testing connection: ' + error.message);
+    }
+  }
+  
+  async function startPPG() {
+    if (isReading) return;
+    
+    isReading = true;
+    startTime = Date.now();
+    sampleCount = 0;
+    dataBuffer = { ir: [], red: [], timestamps: [] };
+    
+    document.getElementById('startBtn').disabled = true;
+    document.getElementById('stopBtn').disabled = false;
+    document.getElementById('readingStatus').textContent = 'Reading PPG data...';
+    
+    // Start reading from backend
+    try {
+      const response = await fetch(`/api/ppg/start?patient_id={{ patient.id }}`, {
+        method: 'POST'
+      });
+      const data = await response.json();
+      
+      if (data.status === 'started') {
+        // Start polling for data
+        readingInterval = setInterval(async () => {
+          await fetchPPGData();
+        }, 100); // Poll every 100ms
+      } else {
+        alert('Failed to start PPG reading: ' + (data.message || 'Unknown error'));
+        stopPPG();
+      }
+    } catch (error) {
+      alert('Error starting PPG: ' + error.message);
+      stopPPG();
+    }
+  }
+  
+  async function fetchPPGData() {
+    try {
+      const response = await fetch(`/api/ppg/data?patient_id={{ patient.id }}`);
+      const data = await response.json();
+      
+      if (data.status === 'ok') {
+        // Add new PPG samples with proper timestamps
+        if (data.samples && data.samples.length > 0) {
+          const now = Date.now();
+          data.samples.forEach((sample, index) => {
+            // Calculate elapsed time for each sample
+            const elapsed = (now - startTime) / 1000 + (index * 0.1); // Small offset for multiple samples
+            dataBuffer.ir.push(sample.ir);
+            dataBuffer.red.push(sample.red);
+            dataBuffer.timestamps.push(elapsed);
+            sampleCount++;
+          });
+          
+          // Update chart (keep last 500 points for performance)
+          const maxPoints = 500;
+          const startIdx = Math.max(0, dataBuffer.ir.length - maxPoints);
+          
+          // Ensure arrays are the same length
+          const slicedTimestamps = dataBuffer.timestamps.slice(startIdx);
+          const slicedIr = dataBuffer.ir.slice(startIdx);
+          const slicedRed = dataBuffer.red.slice(startIdx);
+          
+          // Update chart data using {x, y} format for better compatibility
+          ppgChart.data.datasets[0].data = slicedTimestamps.map((t, i) => ({
+            x: t,
+            y: slicedIr[i]
+          }));
+          ppgChart.data.datasets[1].data = slicedTimestamps.map((t, i) => ({
+            x: t,
+            y: slicedRed[i]
+          }));
+          
+          // Update chart with animation disabled for performance
+          ppgChart.update('none');
+          
+          // Update stats
+          if (dataBuffer.ir.length > 0) {
+            const lastIr = dataBuffer.ir[dataBuffer.ir.length - 1];
+            const lastRed = dataBuffer.red[dataBuffer.red.length - 1];
+            
+            document.getElementById('irValue').textContent = lastIr.toLocaleString();
+            document.getElementById('redValue').textContent = lastRed.toLocaleString();
+            document.getElementById('sampleCount').textContent = sampleCount;
+            
+            const duration = (Date.now() - startTime) / 1000;
+            document.getElementById('duration').textContent = duration.toFixed(1) + 's';
+            
+            // Signal quality assessment
+            const irAvg = dataBuffer.ir.slice(-100).reduce((a, b) => a + b, 0) / Math.min(100, dataBuffer.ir.length);
+            const redAvg = dataBuffer.red.slice(-100).reduce((a, b) => a + b, 0) / Math.min(100, dataBuffer.red.length);
+            
+            if (irAvg > 10000 && redAvg > 10000) {
+              document.getElementById('signalQuality').textContent = '✓';
+              document.getElementById('signalQuality').style.color = '#06d6a0';
+              document.getElementById('qualityText').textContent = 'Good signal';
+            } else if (irAvg > 5000 || redAvg > 5000) {
+              document.getElementById('signalQuality').textContent = '⚠';
+              document.getElementById('signalQuality').style.color = '#ffb703';
+              document.getElementById('qualityText').textContent = 'Weak signal';
+            } else {
+              document.getElementById('signalQuality').textContent = '✗';
+              document.getElementById('signalQuality').style.color = '#e63946';
+              document.getElementById('qualityText').textContent = 'No signal';
+            }
+          }
+        }
+        
+        // Update filtered HR and SpO2 values
+        if (data.filtered_hr !== null && data.filtered_hr !== undefined) {
+          document.getElementById('hrValue').textContent = Math.round(data.filtered_hr) + ' bpm';
+          // Find raw HR value if available
+          if (data.hr_data && data.hr_data.length > 0) {
+            const lastHr = data.hr_data[data.hr_data.length - 1];
+            if (lastHr.hr_raw) {
+              document.getElementById('hrRaw').textContent = 'Raw: ' + Math.round(lastHr.hr_raw) + ' bpm';
+            }
+          }
+        } else {
+          document.getElementById('hrValue').textContent = '—';
+          document.getElementById('hrRaw').textContent = 'Raw: —';
+        }
+        
+        if (data.filtered_spo2 !== null && data.filtered_spo2 !== undefined) {
+          document.getElementById('spo2Value').textContent = Math.round(data.filtered_spo2) + '%';
+          // Find raw SpO2 value if available
+          if (data.spo2_data && data.spo2_data.length > 0) {
+            const lastSpo2 = data.spo2_data[data.spo2_data.length - 1];
+            if (lastSpo2.spo2_raw) {
+              document.getElementById('spo2Raw').textContent = 'Raw: ' + Math.round(lastSpo2.spo2_raw) + '%';
+            }
+          }
+        } else {
+          document.getElementById('spo2Value').textContent = '—';
+          document.getElementById('spo2Raw').textContent = 'Raw: —';
+        }
+      } else if (data.error) {
+        // Log error but don't stop reading
+        console.warn('PPG data error:', data.error);
+      }
+    } catch (error) {
+      console.error('Error fetching PPG data:', error);
+    }
+  }
+  
+  async function stopPPG() {
+    if (!isReading) return;
+    
+    isReading = false;
+    clearInterval(readingInterval);
+    
+    document.getElementById('startBtn').disabled = false;
+    document.getElementById('stopBtn').disabled = true;
+    document.getElementById('readingStatus').textContent = 'Processing data...';
+    
+    // Send data to backend for processing
+    try {
+      const response = await fetch(`/api/ppg/save`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          patient_id: {{ patient.id }},
+          ir_data: dataBuffer.ir,
+          red_data: dataBuffer.red,
+          timestamps: dataBuffer.timestamps,
+          sample_count: sampleCount,
+          duration: (Date.now() - startTime) / 1000
+        })
+      });
+      
+      const data = await response.json();
+      
+      if (data.status === 'saved') {
+        // Redirect to results page
+        window.location.href = `/patients/{{ patient.id }}/ppg/result/${data.ppg_test_id}`;
+      } else {
+        alert('Error saving PPG data: ' + (data.message || 'Unknown error'));
+        document.getElementById('readingStatus').textContent = 'Ready to start';
+      }
+    } catch (error) {
+      alert('Error saving PPG data: ' + error.message);
+      document.getElementById('readingStatus').textContent = 'Ready to start';
+    }
+  }
+</script>
+{% endblock %}
+
+

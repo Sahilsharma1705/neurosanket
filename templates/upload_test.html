@@ -1,0 +1,100 @@
+{% extends "layout_base.html" %}
+
+{% block title %}Upload Test | Epilepsy Care{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Upload Test for {{ patient.name }}</div>
+    <div class="page-subtitle">
+      Patient ID {{ patient.id }} &bull; Attach EEG, MRI, reports or related
+      files, or open live EEG.
+    </div>
+  </div>
+  <div class="btn-row">
+    <a href="/patients/{{ patient.id }}/live-eeg" class="btn btn-outline"
+      >Live EEG</a
+    >
+    <a href="/patients/{{ patient.id }}" class="btn btn-secondary"
+      >Back to Patient</a
+    >
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">Test Details</div>
+  </div>
+  <form
+    action="/upload_test"
+    method="post"
+    enctype="multipart/form-data"
+    onsubmit="return validateUploadForm(event)"
+    novalidate
+  >
+    <input type="hidden" name="patient_id" value="{{ patient.id }}" />
+    <div class="form-row">
+      <div>
+        <label for="test_name">Test Name</label>
+        <input
+          type="text"
+          id="test_name"
+          name="test_name"
+          placeholder="EEG – 24h monitoring, MRI brain, etc."
+          required
+        />
+        <div id="testNameError" class="error-text" style="display: none">
+          Test name is required.
+        </div>
+      </div>
+      <div>
+        <label for="file">File</label>
+        <input type="file" id="file" name="file" required />
+        <div id="fileError" class="error-text" style="display: none">
+          Please choose a file to upload.
+        </div>
+      </div>
+    </div>
+
+    <p class="muted">
+      Files are stored under
+      <code>patient_data/{{ patient.id }}/&lt;filename&gt;</code> on the server
+      for future ML or analytics pipelines.
+    </p>
+
+    <div class="btn-row">
+      <a href="/patients/{{ patient.id }}" class="btn btn-secondary">Cancel</a>
+      <button type="submit" class="btn">Upload Test</button>
+    </div>
+  </form>
+</div>
+
+<script>
+  function validateUploadForm(event) {
+    var testName = document.getElementById("test_name");
+    var fileInput = document.getElementById("file");
+    var valid = true;
+
+    if (!testName.value.trim()) {
+      document.getElementById("testNameError").style.display = "block";
+      valid = false;
+    } else {
+      document.getElementById("testNameError").style.display = "none";
+    }
+
+    if (!fileInput.files || fileInput.files.length === 0) {
+      document.getElementById("fileError").style.display = "block";
+      valid = false;
+    } else {
+      document.getElementById("fileError").style.display = "none";
+    }
+
+    if (!valid) {
+      event.preventDefault();
+    }
+    return valid;
+  }
+</script>
+{% endblock %}
+
+

@@ -1,0 +1,23 @@
+PWA Icons Required:
+===================
+
+You need to create two icon files for the PWA:
+
+1. icon-192.png (192x192 pixels)
+2. icon-512.png (512x512 pixels)
+
+These icons should be:
+- Square images
+- PNG format
+- Transparent background (optional but recommended)
+- Medical/healthcare themed icon
+
+You can:
+1. Create icons using any image editor
+2. Use online icon generators
+3. Use the Epilepsy Care logo/branding
+
+Place both files in the /static/ directory.
+
+For now, the PWA will work without icons, but they're recommended for a better user experience.
+

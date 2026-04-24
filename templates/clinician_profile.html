@@ -1,0 +1,137 @@
+{% extends "layout_base.html" %}
+
+{% block title %}Clinician Profile | Admin | Epilepsy Care{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Clinician Profile: {{ clinician.full_name }}</div>
+    <div class="page-subtitle">
+      View and manage clinician account details.
+    </div>
+  </div>
+  <div class="btn-row">
+    <a href="/admin/clinicians" class="btn btn-secondary">Back to Clinicians</a>
+  </div>
+</div>
+
+<div class="detail-grid">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Personal Information</div>
+    </div>
+    <ul class="detail-list">
+      <li>
+        <span class="detail-label">Full Name</span>
+        <span class="detail-value">{{ clinician.full_name }}</span>
+      </li>
+      <li>
+        <span class="detail-label">Email</span>
+        <span class="detail-value">{{ clinician.email }}</span>
+      </li>
+      <li>
+        <span class="detail-label">Degree/Qualification</span>
+        <span class="detail-value">{{ clinician.degree or '—' }}</span>
+      </li>
+      <li>
+        <span class="detail-label">Phone</span>
+        <span class="detail-value">{{ clinician.phone or '—' }}</span>
+      </li>
+      <li>
+        <span class="detail-label">Gender</span>
+        <span class="detail-value">{{ clinician.gender or '—' }}</span>
+      </li>
+      <li>
+        <span class="detail-label">Account Status</span>
+        <span class="detail-value">
+          <span class="tag {% if clinician.approval_status == 'approved' and clinician.is_active %}tag-success{% elif clinician.approval_status == 'pending' %}tag-warning{% elif clinician.approval_status == 'rejected' %}tag-critical{% else %}tag-secondary{% endif %}">
+            {% if clinician.approval_status == 'approved' %}
+              {% if clinician.is_active %}Active{% else %}Paused{% endif %}
+            {% else %}
+              {{ clinician.approval_status|title }}
+            {% endif %}
+          </span>
+        </span>
+      </li>
+      <li>
+        <span class="detail-label">Created At</span>
+        <span class="detail-value">{{ clinician.created_at }}</span>
+      </li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Statistics</div>
+    </div>
+    <ul class="detail-list">
+      <li>
+        <span class="detail-label">Total Patients</span>
+        <span class="detail-value">{{ patient_count }}</span>
+      </li>
+    </ul>
+  </div>
+</div>
+
+<div class="card" style="margin-top: 1.5rem;">
+  <div class="card-header">
+    <div class="card-title">Management Actions</div>
+  </div>
+  <div style="padding: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
+    {% if clinician.approval_status == 'pending' %}
+    <form action="/admin/clinicians/{{ clinician.id }}/approve" method="post" style="display: inline;">
+      <button type="submit" class="btn">Approve</button>
+    </form>
+    <form action="/admin/clinicians/{{ clinician.id }}/reject" method="post" style="display: inline;" onsubmit="return confirm('Are you sure you want to reject this clinician?');">
+      <button type="submit" class="btn btn-secondary" style="background-color: #dc3545; border-color: #dc3545;">Reject</button>
+    </form>
+    {% elif clinician.approval_status == 'approved' %}
+    <form action="/admin/clinicians/{{ clinician.id }}/pause" method="post" style="display: inline;">
+      <button type="submit" class="btn btn-outline">
+        {% if clinician.is_active %}Pause Account{% else %}Activate Account{% endif %}
+      </button>
+    </form>
+    {% endif %}
+    <form action="/admin/clinicians/{{ clinician.id }}/delete" method="post" style="display: inline;" onsubmit="return confirm('Are you sure you want to delete this clinician? This will also delete all their patients. This action cannot be undone.');">
+      <button type="submit" class="btn btn-secondary" style="background-color: #dc3545; border-color: #dc3545;">Delete Account</button>
+    </form>
+  </div>
+</div>
+
+{% if patients %}
+<div class="card" style="margin-top: 1.5rem;">
+  <div class="card-header">
+    <div class="card-title">Recent Patients</div>
+  </div>
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Age</th>
+          <th>Gender</th>
+          <th>Created At</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in patients %}
+        <tr>
+          <td>{{ p.id }}</td>
+          <td>{{ p.name }}</td>
+          <td>{{ p.age }}</td>
+          <td>{{ p.gender }}</td>
+          <td>{{ p.created_at }}</td>
+          <td>
+            <a href="/patients/{{ p.id }}" class="btn btn-outline" style="padding: 0.25rem 0.5rem; font-size: 0.875rem;">View</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+

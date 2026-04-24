@@ -1,0 +1,314 @@
+{% extends "layout_base.html" %}
+
+{% block title %}Add Patient | Epilepsy Care{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Add New Patient</div>
+    <div class="page-subtitle">
+      Register a new epilepsy patient into the follow-up registry.
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">Patient Demographics &amp; Status</div>
+  </div>
+  <form
+    action="/add_patient"
+    method="post"
+    onsubmit="return validatePatientForm(event)"
+    enctype="multipart/form-data"
+    novalidate
+  >
+
+    <!-- 🔥 Patient Photo (Camera Capture) -->
+    <div style="margin: 20px 0;">
+      <label style="font-weight: bold;">Patient Photo *</label>
+      <div style="margin-top: 10px; display: flex; gap: 10px; flex-wrap: wrap;">
+        <button type="button" class="btn btn-primary" onclick="openCamera()">📸 Take Photo</button>
+        <button type="button" class="btn btn-outline" onclick="selectPhoto()">🖼️ Choose from Gallery</button>
+      </div>
+
+      <video id="video" autoplay style="width:100%; max-width: 400px; display:none; margin-top:10px; border-radius:8px;"></video>
+      <canvas id="canvas" style="display:none;"></canvas>
+      <img id="preview" style="width:100%; max-width: 400px; display:none; margin-top:10px; border-radius:8px;" />
+      <input type="file" id="photo-file-input" name="patient_photo" accept="image/*" style="display:none;" />
+      <input type="hidden" id="photo-base64" name="photo_base64" />
+      <div id="photo-status" style="margin-top: 10px; color: #6b7280; font-size: 14px;"></div>
+    </div>
+
+    <!-- Original Form Starts -->
+    <div class="form-row">
+      <div>
+        <label for="name">Full Name</label>
+        <input type="text" id="name" name="name" required />
+        <div id="nameError" class="error-text" style="display: none">
+          Name is required.
+        </div>
+      </div>
+      <div>
+        <label for="age">Age</label>
+        <input type="number" id="age" name="age" min="0" max="130" required />
+        <div id="ageError" class="error-text" style="display: none">
+          Please enter a valid age.
+        </div>
+      </div>
+      <div>
+        <label for="gender">Gender</label>
+        <select id="gender" name="gender" required>
+          <option value="">Select</option>
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+          <option value="Other">Other</option>
+        </select>
+        <div id="genderError" class="error-text" style="display: none">
+          Please select gender.
+        </div>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div>
+        <label for="contact">Contact</label>
+        <input type="text" id="contact" name="contact" />
+      </div>
+      <div>
+        <label for="epilepsy_status">Epilepsy Status</label>
+        <select id="epilepsy_status" name="epilepsy_status" required>
+          <option value="">Select</option>
+          <option value="New diagnosis">New diagnosis</option>
+          <option value="Under follow-up">Under follow-up</option>
+          <option value="Refractory">Refractory</option>
+          <option value="Remission">Remission</option>
+        </select>
+        <div id="statusError" class="error-text" style="display: none">
+          Please select status.
+        </div>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div>
+        <label for="blood_pressure">Blood Pressure</label>
+        <input type="text" id="blood_pressure" name="blood_pressure" placeholder="e.g., 120/80" />
+      </div>
+      <div>
+        <label for="sugar_level">Sugar Level (mg/dL)</label>
+        <input type="text" id="sugar_level" name="sugar_level" placeholder="e.g., 100" />
+      </div>
+    </div>
+
+    <div>
+      <label for="address">Address</label>
+      <textarea id="address" name="address"></textarea>
+    </div>
+
+    <!-- 🔥 Aadhaar Card Upload (Last me) -->
+    <div style="margin-top:20px;">
+      <label style="font-weight:bold;">Aadhaar Card Upload *</label>
+      <input type="file" id="aadhaar-input" name="aadhaar_file" accept="image/*,application/pdf" style="margin-top: 10px;" />
+      <div id="aadhaar-status" style="margin-top: 5px; color: #6b7280; font-size: 14px;"></div>
+    </div>
+
+    <div class="btn-row">
+      <a href="/patients" class="btn btn-secondary">Cancel</a>
+      <button type="submit" class="btn">Save Patient</button>
+    </div>
+  </form>
+</div>
+
+<!-- Camera JS -->
+<script>
+  let videoStream;
+  let capturedPhoto = null;
+
+  function openCamera() {
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const preview = document.getElementById("preview");
+    const status = document.getElementById("photo-status");
+
+    navigator.mediaDevices.getUserMedia({ video: true })
+      .then(stream => {
+        videoStream = stream;
+        video.srcObject = stream;
+        video.style.display = "block";
+        status.textContent = "Camera active. Click 'Capture Photo' button to take picture.";
+        
+        // Create capture button
+        let captureBtn = document.getElementById("capture-btn");
+        if (!captureBtn) {
+          captureBtn = document.createElement("button");
+          captureBtn.id = "capture-btn";
+          captureBtn.textContent = "📷 Capture Photo";
+          captureBtn.className = "btn btn-primary";
+          captureBtn.style.cssText = "margin-top: 10px; width: 100%; max-width: 400px;";
+          video.parentElement.appendChild(captureBtn);
+        }
+        captureBtn.style.display = "block";
+
+        // Capture on button click
+        captureBtn.onclick = () => {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(video, 0, 0);
+
+          const dataURL = canvas.toDataURL("image/jpeg", 0.8);
+          preview.src = dataURL;
+          preview.style.display = "block";
+          video.style.display = "none";
+          captureBtn.style.display = "none";
+          status.textContent = "Photo captured! You can take another if needed.";
+
+          // Convert base64 to blob and create file
+          const byteString = atob(dataURL.split(',')[1]);
+          const mimeString = dataURL.split(',')[0].split(':')[1].split(';')[0];
+          const ab = new ArrayBuffer(byteString.length);
+          const ia = new Uint8Array(ab);
+          for (let i = 0; i < byteString.length; i++) {
+            ia[i] = byteString.charCodeAt(i);
+          }
+          const blob = new Blob([ab], { type: mimeString });
+          capturedPhoto = new File([blob], "patient_photo.jpg", { type: mimeString });
+
+          // Stop video stream
+          videoStream.getTracks().forEach(track => track.stop());
+          videoStream = null;
+        };
+      })
+      .catch(err => {
+        alert("Camera access blocked — enable permissions!");
+        console.error(err);
+        status.textContent = "Camera access denied. Please use 'Choose from Gallery' instead.";
+      });
+  }
+
+  function selectPhoto() {
+    const fileInput = document.getElementById("photo-file-input");
+    fileInput.click();
+    
+    fileInput.onchange = (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        capturedPhoto = file;
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const preview = document.getElementById("preview");
+          preview.src = event.target.result;
+          preview.style.display = "block";
+          document.getElementById("photo-status").textContent = "Photo selected: " + file.name;
+        };
+        reader.readAsDataURL(file);
+      }
+    };
+  }
+
+  // Modify form submission to include photo file
+  document.addEventListener("DOMContentLoaded", function() {
+    const form = document.querySelector("form[action='/add_patient']");
+    const aadhaarInput = document.getElementById("aadhaar-input");
+    const aadhaarStatus = document.getElementById("aadhaar-status");
+    
+    // Update Aadhar status
+    if (aadhaarInput) {
+      aadhaarInput.addEventListener("change", function(e) {
+        if (e.target.files && e.target.files.length > 0) {
+          aadhaarStatus.textContent = "File selected: " + e.target.files[0].name;
+        } else {
+          aadhaarStatus.textContent = "";
+        }
+      });
+    }
+    
+    if (form) {
+      form.addEventListener("submit", function(e) {
+        const photoFileInput = document.getElementById("photo-file-input");
+        const photoBase64 = document.getElementById("photo-base64");
+        
+        // If we have a captured photo, add it to form
+        if (capturedPhoto) {
+          // Create a new FileList with the captured photo
+          const dataTransfer = new DataTransfer();
+          dataTransfer.items.add(capturedPhoto);
+          photoFileInput.files = dataTransfer.files;
+        } else if (!photoFileInput.files || photoFileInput.files.length === 0) {
+          // Check if photo is required
+          const preview = document.getElementById("preview");
+          if (!preview.style.display || preview.style.display === "none") {
+            alert("Please take or select a patient photo!");
+            e.preventDefault();
+            return false;
+          }
+        }
+      });
+    }
+  });
+</script>
+
+<!-- Original Validation JS -->
+<script>
+  function validatePatientForm(event) {
+    var name = document.getElementById("name");
+    var age = document.getElementById("age");
+    var gender = document.getElementById("gender");
+    var status = document.getElementById("epilepsy_status");
+    var preview = document.getElementById("preview");
+    var photoFileInput = document.getElementById("photo-file-input");
+    var aadhaarFile = document.querySelector('input[name="aadhaar_file"]');
+
+    var valid = true;
+
+    if (!name.value.trim()) {
+      document.getElementById("nameError").style.display = "block";
+      valid = false;
+    } else {
+      document.getElementById("nameError").style.display = "none";
+    }
+
+    if (!age.value || age.value < 0 || age.value > 130) {
+      document.getElementById("ageError").style.display = "block";
+      valid = false;
+    } else {
+      document.getElementById("ageError").style.display = "none";
+    }
+
+    if (!gender.value) {
+      document.getElementById("genderError").style.display = "block";
+      valid = false;
+    } else {
+      document.getElementById("genderError").style.display = "none";
+    }
+
+    if (!status.value) {
+      document.getElementById("statusError").style.display = "block";
+      valid = false;
+    } else {
+      document.getElementById("statusError").style.display = "none";
+    }
+
+    // Check photo
+    if ((!preview.style.display || preview.style.display === "none") && 
+        (!photoFileInput.files || photoFileInput.files.length === 0) && 
+        !capturedPhoto) {
+      alert("Please take or select a patient photo!");
+      valid = false;
+    }
+
+    // Check Aadhar file
+    if (!aadhaarFile || !aadhaarFile.files || aadhaarFile.files.length === 0) {
+      alert("Please upload Aadhar card!");
+      valid = false;
+    }
+
+    if (!valid) {
+      event.preventDefault();
+    }
+    return valid;
+  }
+</script>
+
+{% endblock %}

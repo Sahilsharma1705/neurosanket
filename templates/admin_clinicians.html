@@ -1,0 +1,92 @@
+{% extends "layout_base.html" %}
+
+{% block title %}Manage Clinicians | Admin | Epilepsy Care{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Manage Clinicians</div>
+    <div class="page-subtitle">
+      View, approve, pause, or delete clinician accounts.
+    </div>
+  </div>
+  <div class="btn-row">
+    <a href="/admin/dashboard" class="btn btn-secondary">Back to Dashboard</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">All Clinicians</div>
+    <div class="muted">
+      Total clinicians: {{ clinicians|length }}
+    </div>
+  </div>
+  <div class="soft-card" style="margin-bottom: 1rem;">
+    <form method="get" action="/admin/clinicians" style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+      <input 
+        type="text" 
+        name="search" 
+        placeholder="Search by name, email, or degree..." 
+        value="{{ search }}"
+        style="flex: 1; min-width: 220px;"
+      />
+      <button type="submit" class="btn btn-outline">Search</button>
+      {% if search %}
+      <a href="/admin/clinicians" class="btn btn-secondary">Clear</a>
+      {% endif %}
+    </form>
+  </div>
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Degree</th>
+          <th>Phone</th>
+          <th>Gender</th>
+          <th>Status</th>
+          <th>Patients</th>
+          <th>Created At</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if clinicians %}
+        {% for c in clinicians %}
+        <tr>
+          <td>{{ c.id }}</td>
+          <td>{{ c.full_name }}</td>
+          <td>{{ c.email }}</td>
+          <td>{{ c.degree or '—' }}</td>
+          <td>{{ c.phone or '—' }}</td>
+          <td>{{ c.gender or '—' }}</td>
+          <td>
+            <span class="tag {% if c.approval_status == 'approved' and c.is_active %}tag-success{% elif c.approval_status == 'pending' %}tag-warning{% elif c.approval_status == 'rejected' %}tag-critical{% else %}tag-secondary{% endif %}">
+              {% if c.approval_status == 'approved' %}
+                {% if c.is_active %}Active{% else %}Paused{% endif %}
+              {% else %}
+                {{ c.approval_status|title }}
+              {% endif %}
+            </span>
+          </td>
+          <td>{{ c.patient_count }}</td>
+          <td>{{ c.created_at }}</td>
+          <td>
+            <a href="/admin/clinicians/{{ c.id }}" class="btn btn-outline" style="padding: 0.25rem 0.5rem; font-size: 0.875rem;">View</a>
+          </td>
+        </tr>
+        {% endfor %}
+        {% else %}
+        <tr>
+          <td colspan="10" class="empty-state">No clinicians found.</td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+

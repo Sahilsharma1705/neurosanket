@@ -1,0 +1,201 @@
+{% extends "layout_base.html" %}
+
+{% block title %}Live EEG | Epilepsy Care{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Live EEG for {{ patient.name }}</div>
+    <div class="page-subtitle">
+      Patient ID {{ patient.id }} &bull; Real-time BCI signal preview (6 channels).
+    </div>
+  </div> 
+  <div class="btn-row">
+    <a href="/patients/{{ patient.id }}/upload" class="btn btn-secondary"
+      >Back to Upload</a
+    >
+    <a href="/patients/{{ patient.id }}" class="btn btn-outline"
+      >Back to Patient</a
+    >
+  </div>
+</div>
+
+<div class="card" style="margin-top: 0.5rem">
+  <div class="card-header">
+    <div class="card-title">Live EEG Capture (6 Channels)</div>
+    <div class="muted">Click Start to view simulated stream (no sensor required).</div>
+  </div>
+
+  <div
+    class="live-eeg-controls"
+    style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem"
+  >
+    <button type="button" class="btn" onclick="startLiveEEG()">Start</button>
+    <button
+      type="button"
+      class="btn btn-secondary"
+      onclick="stopLiveEEG()"
+      id="stopBtn"
+      disabled
+    >
+      Stop
+    </button>
+    <span class="muted" id="eegStatus">Not connected.</span>
+  </div>
+
+  <div
+    style="background: #020617; border-radius: 0.75rem; padding: 0.75rem 1rem"
+  >
+    <canvas
+      id="eegChart"
+      style="width: 100%; height: 320px; display: block"
+    ></canvas>
+  </div>
+
+  <p class="muted" style="margin-top: 0.75rem">
+    Simulation mode: Generating fake normal EEG data (multi-frequency sinusoids + noise for continuous wave-like spikes) at ~10Hz update rate.
+    For real sensor integration, uncomment WebSocket lines and adjust {{ ws_url }}.
+  </p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+  let eegChart;
+  let ws; // WebSocket connection to backend (disabled for simulation)
+  let simulationInterval; // For fake data generation
+
+  // Helper function to generate simulated normal EEG data for one sample
+  // Uses sum of sinusoids at typical EEG frequencies (delta, theta, alpha, beta, etc.) + noise for realistic continuous spikes/waves
+  function generateSimulatedData() {
+    const time = Date.now() / 1000; // Current time in seconds
+    const noiseAmplitude = 5; // Random noise level
+    const PI2 = 2 * Math.PI;
+
+    // Frequencies in Hz for each channel (normal EEG bands)
+    const frequencies = [2, 6, 10, 20, 40, 10]; // Delta, Theta, Alpha, Beta, Gamma, Mu (phase-shifted alpha)
+    const amplitudes = [60, 40, 50, 30, 20, 50]; // Higher amp for lower freq
+
+    const sample = {};
+    for (let ch = 1; ch <= 6; ch++) {
+      let signal = 0;
+      const freq = frequencies[ch - 1];
+      const amp = amplitudes[ch - 1];
+      // Base sinusoid
+      signal += Math.sin(PI2 * freq * time) * amp;
+      // Add a bit of second harmonic for sharpness
+      signal += Math.sin(PI2 * freq * 2 * time) * (amp * 0.3);
+      // Add noise
+      signal += (Math.random() - 0.5) * noiseAmplitude * 2;
+      sample[`c${ch}`] = signal;
+    }
+    return sample;
+  }
+
+  function startLiveEEG() {
+    if (simulationInterval) {
+      return; // Already running
+    }
+
+    document.getElementById("eegStatus").textContent = "Simulating...";
+    document.getElementById("stopBtn").disabled = false;
+
+    const ctx = document.getElementById("eegChart").getContext("2d");
+
+    if (!eegChart) {
+      eegChart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: [],
+          datasets: [
+            { label: "Delta", data: [], borderWidth: 1, borderColor: "#22c55e", pointRadius: 0 },
+            { label: "Theta", data: [], borderWidth: 1, borderColor: "#3b82f6", pointRadius: 0 },
+            { label: "Alpha", data: [], borderWidth: 1, borderColor: "#eab308", pointRadius: 0 },
+            { label: "Beta", data: [], borderWidth: 1, borderColor: "#ec4899", pointRadius: 0 },
+            { label: "Gamma", data: [], borderWidth: 1, borderColor: "#a855f7", pointRadius: 0 },
+            { label: "Mu", data: [], borderWidth: 1, borderColor: "#f97316", pointRadius: 0 },
+          ],
+        },
+        options: {
+          animation: false,
+          responsive: true,
+          plugins: {
+            legend: {
+              labels: { color: "#e5e7eb" },
+            },
+          },
+          scales: {
+            x: {
+              display: false,
+            },
+            y: {
+              beginAtZero: false,
+              ticks: { color: "#e5e7eb" },
+            },
+          },
+        },
+      });
+    }
+
+    // Simulate data every 100ms (10Hz update rate)
+    simulationInterval = setInterval(() => {
+      const sample = generateSimulatedData(); // { c1, c2, ... }
+
+      eegChart.data.labels.push("");
+
+      eegChart.data.datasets[0].data.push(sample.c1);
+      eegChart.data.datasets[1].data.push(sample.c2);
+      eegChart.data.datasets[2].data.push(sample.c3);
+      eegChart.data.datasets[3].data.push(sample.c4);
+      eegChart.data.datasets[4].data.push(sample.c5);
+      eegChart.data.datasets[5].data.push(sample.c6);
+
+      if (eegChart.data.labels.length > 300) {
+        eegChart.data.labels.shift();
+        eegChart.data.datasets.forEach((ds) => ds.data.shift());
+      }
+
+      eegChart.update();
+    }, 100);
+
+    /*
+    // Uncomment below for real WebSocket integration
+    // ws = new WebSocket("{{ ws_url }}");
+    // document.getElementById("eegStatus").textContent = "Connecting...";
+    //
+    // ws.onopen = () => {
+    //   document.getElementById("eegStatus").textContent = "Streaming...";
+    //   document.getElementById("stopBtn").disabled = false;
+    // };
+    //
+    // ws.onmessage = (event) => {
+    //   const sample = JSON.parse(event.data); // { c1, c2, ... }
+    //   // ... (rest of onmessage code)
+    // };
+    //
+    // ws.onerror = () => {
+    //   document.getElementById("eegStatus").textContent = "Connection error. Check device / backend.";
+    // };
+    //
+    // ws.onclose = () => {
+    //   document.getElementById("eegStatus").textContent = "Disconnected.";
+    //   document.getElementById("stopBtn").disabled = true;
+    // };
+    */
+  }
+
+  function stopLiveEEG() {
+    if (simulationInterval) {
+      clearInterval(simulationInterval);
+      simulationInterval = null;
+    }
+    /*
+    if (ws) {
+      ws.close();
+    }
+    */
+    document.getElementById("eegStatus").textContent = "Stopped.";
+    document.getElementById("stopBtn").disabled = true;
+  }
+</script>
+{% endblock %}

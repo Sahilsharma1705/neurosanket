@@ -1,0 +1,155 @@
+{% extends "layout_base.html" %}
+
+{% block title %}Patient {{ patient.id }} | Epilepsy Care{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Patient Chart: {{ patient.name }}</div>
+    <div class="page-subtitle">
+      ID {{ patient.id }} &bull; {{ patient.gender }}, {{ patient.age }} years
+    </div>
+  </div>
+  <div class="btn-row">
+    <a href="/patients/{{ patient.id }}/upload" class="btn">Upload Test</a>
+    <a href="/patients/{{ patient.id }}/ppg/live" class="btn" style="background: linear-gradient(135deg, #0ea5e9, #14b8a6);">Add PPG Test</a>
+    <a href="/patients/{{ patient.id }}/seizure/live" class="btn" style="background: linear-gradient(135deg, #ef4444, #f59e0b);">Seizure Detection Test</a>
+    <a href="/patients/{{ patient.id }}/alzheimer/live" class="btn" style="background: linear-gradient(135deg, #8b5cf6, #7c3aed);">Alzheimer Detection Test</a>
+    {% if user_role == "clinician" %}
+    <a href="/patients/{{ patient.id }}/edit" class="btn btn-outline">Edit Patient</a>
+    {% endif %}
+    {% if user_role == "admin" %}
+    <form action="/patients/{{ patient.id }}/delete" method="post" style="display: inline;" onsubmit="return confirm('Are you sure you want to delete this patient? This action cannot be undone.');">
+      <button type="submit" class="btn btn-secondary" style="background-color: #dc3545; border-color: #dc3545;">Delete Patient</button>
+    </form>
+    {% endif %}
+    <a href="{% if user_role == 'admin' %}/admin/patients{% else %}/patients{% endif %}" class="btn btn-secondary">Back to Patients</a>
+  </div>
+</div>
+
+<div class="soft-card" style="margin-bottom: 1rem; display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+  <div class="pill">
+    <span class="pulse-dot"></span>
+    {{ patient.epilepsy_status or 'Status pending' }}
+  </div>
+  <div class="muted">Created on {{ patient.created_at }}</div>
+</div>
+
+<div class="detail-grid">
+  {% if has_photo %}
+  <div class="card" style="grid-column: 1 / -1; text-align: center;">
+    <div class="card-header">
+      <div class="card-title">Patient Photo</div>
+    </div>
+    <img src="/patients/{{ patient.id }}/photo" alt="Patient Photo" style="max-width: 320px; max-height: 320px; border-radius: 16px; margin: 1rem auto; display: block; box-shadow: 0 20px 40px rgba(15,23,42,0.16);" />
+  </div>
+  {% endif %}
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Demographics &amp; Contact</div>
+    </div>
+    <ul class="detail-list">
+      <li>
+        <span class="detail-label">Name</span>
+        <span class="detail-value">{{ patient.name }}</span>
+      </li>
+      <li>
+        <span class="detail-label">Age</span>
+        <span class="detail-value">{{ patient.age }}</span>
+      </li>
+      <li>
+        <span class="detail-label">Gender</span>
+        <span class="detail-value">{{ patient.gender }}</span>
+      </li>
+      <li>
+        <span class="detail-label">Status</span>
+        <span class="detail-value">
+          <span
+            class="tag {% if patient.epilepsy_status in ['Refractory'] %}tag-critical{% endif %}"
+            >{{ patient.epilepsy_status or '—' }}</span
+          >
+        </span>
+      </li>
+      <li>
+        <span class="detail-label">Contact</span>
+        <span class="detail-value">{{ patient.contact or '—' }}</span>
+      </li>
+      <li>
+        <span class="detail-label">Address</span>
+        <span class="detail-value">{{ patient.address or '—' }}</span>
+      </li>
+      <li>
+        <span class="detail-label">Blood Pressure</span>
+        <span class="detail-value">{{ patient.blood_pressure or '—' }}</span>
+      </li>
+      <li>
+        <span class="detail-label">Sugar Level</span>
+        <span class="detail-value">{{ patient.sugar_level or '—' }}</span>
+      </li>
+      {% if user_role == "admin" and clinician_info %}
+      <li>
+        <span class="detail-label">Clinician</span>
+        <span class="detail-value">
+          <a href="/admin/clinicians/{{ clinician_info.id }}" style="color: var(--primary-color);">{{ clinician_info.full_name }}</a>
+          <span class="muted">({{ clinician_info.email }})</span>
+        </span>
+      </li>
+      {% endif %}
+      <li>
+        <span class="detail-label">Created</span>
+        <span class="detail-value">{{ patient.created_at }}</span>
+      </li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Uploaded Tests</div>
+      <div style="display: flex; gap: 0.5rem;">
+        <a href="/patients/{{ patient.id }}/tests/download" class="btn btn-outline">Download CSV</a>
+        <a href="/patients/{{ patient.id }}/upload" class="btn btn-outline"
+          >Add Test</a
+        >
+      </div>
+    </div>
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Test Name</th>
+            <th>File</th>
+            <th>Created At</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% if tests %}
+          {% for t in tests %}
+          <tr>
+            <td>{{ t.id }}</td>
+            <td>{{ t.test_name }}</td>
+            <td>
+              <span class="muted">{{ t.file_path }}</span>
+            </td>
+            <td>{{ t.created_at }}</td>
+            <td>
+              <a href="/tests/{{ t.id }}/download" class="btn btn-outline" style="padding: 0.25rem 0.5rem; font-size: 0.875rem;">Download</a>
+            </td>
+          </tr>
+          {% endfor %}
+          {% else %}
+          <tr>
+          <td colspan="4" class="empty-state">
+            No tests uploaded yet. Use "Add Test" to upload EEG, MRI, or related files.
+            </td>
+          </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+

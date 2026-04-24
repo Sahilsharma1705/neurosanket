@@ -1,0 +1,13 @@
+tests/.tmp/
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+.DS_Store
+EEG_DATA/*.ftr
+patient_data/
+*.log
+node_modules/
+build/
+dist/

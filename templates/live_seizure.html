@@ -1,0 +1,158 @@
+{% extends "layout_base.html" %}
+
+{% block title %}Seizure Detection Test | Epilepsy Care{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Seizure Detection Test: {{ patient.name }}</div>
+    <div class="page-subtitle">
+      Patient ID {{ patient.id }} &bull; Upload EEG file for automated seizure detection analysis.
+    </div>
+  </div>
+  <div class="btn-row">
+    <a href="/patients/{{ patient.id }}" class="btn btn-secondary">Back to Patient</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">Select EEG File for Seizure Detection</div>
+    <div class="muted">Files served from <code>EEG_DATA</code> (.ftr, .edf)</div>
+  </div>
+  
+  <div class="soft-card" style="margin-bottom: 1.5rem; padding: 1.5rem;">
+    <form id="seizureUploadForm">
+      <div style="margin-bottom: 1.5rem;">
+        <label for="dataFileSelect" style="display: block; margin-bottom: 0.5rem; font-weight: 500;">Choose EEG file from EEG_DATA:</label>
+        <select id="dataFileSelect" required style="width: 100%; padding: 0.5rem; border: 1px solid #e2e8f0; border-radius: 8px;">
+          <option value="">Loading files...</option>
+        </select>
+        <div class="muted" style="margin-top: 0.5rem; font-size: 0.875rem;">
+          <strong>Note:</strong> Files are read directly from <code>EEG_DATA</code>. Only the detection result is saved to the patient record.
+        </div>
+      </div>
+      
+      <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+        <button type="submit" class="btn" id="analyzeBtn">Analyze for Seizures</button>
+        <button type="button" class="btn btn-secondary" id="cancelBtn" onclick="window.location.href='/patients/{{ patient.id }}'">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card" id="analysisCard" style="display: none;">
+  <div class="card-header">
+    <div class="card-title">Analysis Status</div>
+  </div>
+  <div class="soft-card" style="padding: 1.5rem;">
+    <div id="analysisStatus" style="text-align: center; padding: 2rem;">
+      <div class="spinner" style="border: 4px solid #f3f4f6; border-top: 4px solid #3b82f6; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 0 auto 1rem;"></div>
+      <div>Analyzing EEG data for seizure events...</div>
+      <div class="muted" style="margin-top: 0.5rem;">This may take a few moments</div>
+    </div>
+  </div>
+</div>
+
+<style>
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+</style>
+
+<script>
+const patientId = Number('{{ patient.id }}');
+
+async function loadEEGDataOptions() {
+  const select = document.getElementById('dataFileSelect');
+  select.innerHTML = `<option value="">Loading files...</option>`;
+  try {
+    const res = await fetch(`/api/eeg-data/list?patient_id=${patientId}&test_type=seizure`);
+    const data = await res.json();
+    if (data.status !== 'ok' || !data.files.length) {
+      select.innerHTML = `<option value="">No EEG files found in EEG_DATA</option>`;
+      return;
+    }
+    select.innerHTML = `<option value="">Select an EEG file</option>`;
+    data.files.forEach(f => {
+      const opt = document.createElement('option');
+      opt.value = f.relative_path;
+      opt.textContent = f.relative_path;
+      select.appendChild(opt);
+    });
+  } catch (err) {
+    select.innerHTML = `<option value="">Error loading files</option>`;
+  }
+}
+
+loadEEGDataOptions();
+
+document.getElementById('seizureUploadForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  
+  const select = document.getElementById('dataFileSelect');
+  const selectedPath = select.value;
+  if (!selectedPath) {
+    alert('Please select an EEG file from EEG_DATA.');
+    return;
+  }
+  
+  const validExtensions = ['.ftr', '.edf'];
+  const lower = selectedPath.toLowerCase();
+  const ext = lower.substring(lower.lastIndexOf('.'));
+  if (!validExtensions.includes(ext)) {
+    alert('Unsupported file. Please select a .ftr or .edf file.');
+    return;
+  }
+  
+  document.getElementById('analysisCard').style.display = 'block';
+  document.getElementById('analyzeBtn').disabled = true;
+  document.getElementById('analysisStatus').innerHTML = `
+    <div class="spinner" style="border: 4px solid #f3f4f6; border-top: 4px solid #3b82f6; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 0 auto 1rem;"></div>
+    <div>Analyzing EEG data for seizure events...</div>
+    <div class="muted" style="margin-top: 0.5rem;">This may take a few moments</div>
+  `;
+  
+  try {
+    const analysisResponse = await fetch('/api/seizure/analyze', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        patient_id: patientId,
+        file_path: `EEG_DATA/${selectedPath}`
+      })
+    });
+    
+    if (!analysisResponse.ok) {
+      const errorData = await analysisResponse.json().catch(() => ({ message: 'Unknown error occurred' }));
+      throw new Error(errorData.message || `Server error: ${analysisResponse.status}`);
+    }
+    
+    const analysisData = await analysisResponse.json();
+    
+    if (analysisData.status === 'saved') {
+      window.location.href = `/patients/${patientId}/seizure/result/${analysisData.test_id}`;
+    } else {
+      document.getElementById('analysisStatus').innerHTML = `
+        <div style="color: #dc2626; padding: 1rem;">
+          <strong>Error:</strong> ${analysisData.message || 'Unknown error occurred'}
+        </div>
+      `;
+      document.getElementById('analyzeBtn').disabled = false;
+    }
+  } catch (error) {
+    document.getElementById('analysisStatus').innerHTML = `
+      <div style="color: #dc2626; padding: 1rem;">
+        <strong>Error:</strong> ${error.message}
+      </div>
+    `;
+    document.getElementById('analysisCard').style.display = 'block';
+    document.getElementById('analyzeBtn').disabled = false;
+  }
+});
+</script>
+{% endblock %}
+

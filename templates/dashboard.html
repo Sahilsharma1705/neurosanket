@@ -1,0 +1,63 @@
+{% extends "layout_base.html" %}
+
+{% block title %}Dashboard | Epilepsy Care{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Clinical Dashboard</div>
+    <div class="page-subtitle">
+      High-level view of enrolled epilepsy patients and investigations.
+    </div>
+  </div>
+  <div class="btn-row">
+    <a href="/patients/new" class="btn">Add New Patient</a>
+    <a href="/patients" class="btn btn-secondary">View All Patients</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">Today’s Overview</div>
+    <div class="pill">
+      <span class="pulse-dot"></span>
+      Auto-refreshed
+    </div>
+  </div>
+  <div class="stat-grid">
+    <div class="stat-card">
+      <div class="stat-label">Total Patients</div>
+      <div class="stat-value">{{ patient_count }}</div>
+      <div class="muted">Active in epilepsy follow-up</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total Tests</div>
+      <div class="stat-value">{{ test_count }}</div>
+      <div class="muted">EEG / MRI / Investigation files</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Focus</div>
+      <div class="muted" style="margin-top: 0.35rem;">
+        <strong>Zero-distraction mode</strong> keeps the interface calm for ward use.
+      </div>
+      <div style="margin-top: 0.5rem; display: flex; gap: 0.5rem; flex-wrap: wrap">
+        <a href="/patients/new" class="btn btn-outline">Register Patient</a>
+        <a href="/patients" class="btn btn-outline">Locate Patient</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">Calm Care Tips</div>
+  </div>
+  <p class="muted">
+    Designed for busy neurology teams: crisp typography, gentle colors, and
+    touch-friendly controls reduce strain during long shifts. Use the Calm Mode
+    toggle (bottom-right) if you need softer contrast while rounding.
+  </p>
+</div>
+{% endblock %}
+
+

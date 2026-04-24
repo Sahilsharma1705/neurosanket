@@ -1,0 +1,720 @@
+{% extends "layout_base.html" %}
+
+{% block title %}NeuroSanket | EEG Anomaly Dashboard{% endblock %}
+
+{% block content %}
+<style>
+  .ns-shell {
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  .ns-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 1.5rem;
+    padding: 1.5rem;
+    background:
+      radial-gradient(circle at 15% 15%, rgba(250, 204, 21, 0.24), transparent 28%),
+      radial-gradient(circle at 82% 18%, rgba(14, 165, 233, 0.24), transparent 26%),
+      linear-gradient(135deg, #032541 0%, #0d4f6b 48%, #1b7f84 100%);
+    color: #f8fafc;
+    box-shadow: 0 24px 60px rgba(3, 37, 65, 0.26);
+  }
+
+  .ns-hero::after {
+    content: "";
+    position: absolute;
+    inset: auto -10% -60% auto;
+    width: 280px;
+    height: 280px;
+    border-radius: 50%;
+    background: rgba(248, 250, 252, 0.08);
+  }
+
+  .ns-hero-title {
+    font-size: 1.9rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    margin-bottom: 0.4rem;
+  }
+
+  .ns-hero-subtitle {
+    max-width: 760px;
+    line-height: 1.7;
+    color: rgba(248, 250, 252, 0.86);
+    margin-bottom: 1rem;
+  }
+
+  .ns-pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .ns-pill {
+    border: 1px solid rgba(248, 250, 252, 0.18);
+    border-radius: 999px;
+    padding: 0.45rem 0.85rem;
+    background: rgba(248, 250, 252, 0.08);
+    font-size: 0.85rem;
+    color: rgba(248, 250, 252, 0.92);
+  }
+
+  .ns-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .ns-col-4 { grid-column: span 4; }
+  .ns-col-6 { grid-column: span 6; }
+  .ns-col-8 { grid-column: span 8; }
+  .ns-col-12 { grid-column: span 12; }
+
+  .ns-control-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+
+  .ns-field label {
+    display: block;
+    margin-bottom: 0.45rem;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: #334155;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .ns-field input,
+  .ns-field select {
+    width: 100%;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.95rem;
+    padding: 0.85rem 0.95rem;
+    background: #fff;
+    color: #0f172a;
+    font: inherit;
+  }
+
+  .ns-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1rem;
+  }
+
+  .ns-status {
+    border-radius: 1rem;
+    padding: 0.9rem 1rem;
+    background: linear-gradient(135deg, #eff6ff, #ecfeff);
+    border: 1px solid #bfdbfe;
+    color: #1d4ed8;
+    font-weight: 600;
+  }
+
+  .ns-status.error {
+    background: linear-gradient(135deg, #fff1f2, #fef2f2);
+    border-color: #fecaca;
+    color: #b91c1c;
+  }
+
+  .ns-kpi-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  }
+
+  .ns-kpi {
+    position: relative;
+    overflow: hidden;
+    border-radius: 1.25rem;
+    padding: 1.1rem 1.15rem;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+    border: 1px solid #dbeafe;
+  }
+
+  .ns-kpi::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    height: 4px;
+    background: linear-gradient(90deg, #0f766e, #0369a1, #f59e0b);
+  }
+
+  .ns-kpi-label {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #64748b;
+  }
+
+  .ns-kpi-value {
+    margin-top: 0.55rem;
+    font-size: 1.7rem;
+    font-weight: 800;
+    color: #0f172a;
+  }
+
+  .ns-kpi-note {
+    margin-top: 0.3rem;
+    color: #475569;
+    font-size: 0.88rem;
+  }
+
+  .ns-chart-shell {
+    display: grid;
+    gap: 0.85rem;
+  }
+
+  .ns-chart-title {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    align-items: baseline;
+  }
+
+  .ns-chart-title strong {
+    font-size: 1rem;
+  }
+
+  .ns-chart-title span {
+    color: #64748b;
+    font-size: 0.86rem;
+  }
+
+  .ns-chart-box {
+    border-radius: 1.2rem;
+    border: 1px solid #e2e8f0;
+    background:
+      linear-gradient(180deg, rgba(248, 250, 252, 0.82), rgba(255, 255, 255, 0.96)),
+      radial-gradient(circle at top right, rgba(14, 165, 233, 0.08), transparent 35%);
+    padding: 0.85rem;
+    min-height: 280px;
+  }
+
+  .ns-svg-chart {
+    width: 100%;
+    height: 260px;
+    display: block;
+  }
+
+  .ns-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    font-size: 0.85rem;
+    color: #475569;
+  }
+
+  .ns-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .ns-legend-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+  }
+
+  .ns-alert-list {
+    display: grid;
+    gap: 0.8rem;
+  }
+
+  .ns-alert {
+    border-radius: 1.1rem;
+    border: 1px solid rgba(245, 158, 11, 0.25);
+    background: linear-gradient(135deg, #fffbeb, #fff7ed);
+    padding: 1rem 1.05rem;
+  }
+
+  .ns-alert-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    align-items: center;
+    margin-bottom: 0.6rem;
+  }
+
+  .ns-alert-badge {
+    border-radius: 999px;
+    background: #b45309;
+    color: #fff;
+    padding: 0.28rem 0.65rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .ns-feature-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+  }
+
+  .ns-feature-table th,
+  .ns-feature-table td {
+    padding: 0.7rem 0.8rem;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: left;
+  }
+
+  .ns-feature-table th {
+    color: #475569;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .ns-feature-table tbody tr:nth-child(even) {
+    background: #f8fafc;
+  }
+
+  .ns-empty {
+    color: #64748b;
+    padding: 1rem 0;
+  }
+
+  @media (max-width: 1100px) {
+    .ns-col-4,
+    .ns-col-6,
+    .ns-col-8 {
+      grid-column: span 12;
+    }
+  }
+</style>
+
+<div class="ns-shell">
+  <section class="ns-hero">
+    <div class="ns-hero-title">NeuroSanket</div>
+    <div class="ns-hero-subtitle">
+      Real-time EEG-based neurological anomaly detection with preprocessing, artifact masking, rolling windows, dual-stage scoring, clinical explanations, alerts, and a visualization layer designed for demo and integration use.
+    </div>
+    <div class="ns-pill-row">
+      <div class="ns-pill">EEG input to alert pipeline</div>
+      <div class="ns-pill">Artifact-aware preprocessing</div>
+      <div class="ns-pill">Autoencoder + lightweight classifier</div>
+      <div class="ns-pill">FastAPI-ready API surface</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <div class="card-title">Run Analysis</div>
+      <div class="muted">Select a source file from the workspace and execute the NeuroSanket pipeline.</div>
+    </div>
+
+    <div class="ns-control-grid">
+      <div class="ns-field">
+        <label for="sourcePath">EEG Source</label>
+        <select id="sourcePath">
+          <option value="">Loading sources...</option>
+        </select>
+      </div>
+      <div class="ns-field">
+        <label for="samplingRate">Sampling Rate Override (Hz)</label>
+        <input id="samplingRate" type="number" min="1" step="0.1" placeholder="Auto-detect when blank" />
+      </div>
+      <div class="ns-field">
+        <label for="timestampColumn">Timestamp Column</label>
+        <input id="timestampColumn" type="text" placeholder="Optional, e.g. timestamp" />
+      </div>
+      <div class="ns-field">
+        <label for="eegColumns">EEG Columns</label>
+        <input id="eegColumns" type="text" placeholder="Optional comma-separated list" />
+      </div>
+      <div class="ns-field">
+        <label for="accColumns">Accelerometer Columns</label>
+        <input id="accColumns" type="text" placeholder="Optional comma-separated list" />
+      </div>
+      <div class="ns-field">
+        <label for="ppgColumns">PPG Columns</label>
+        <input id="ppgColumns" type="text" placeholder="Optional comma-separated list" />
+      </div>
+    </div>
+
+    <div class="ns-actions">
+      <button class="btn" id="runBatchBtn" type="button">Run Batch Analysis</button>
+      <button class="btn btn-secondary" id="runRealtimeBtn" type="button">Simulate Real-Time</button>
+      <button class="btn btn-outline" id="refreshSourcesBtn" type="button">Refresh Sources</button>
+    </div>
+
+    <div class="ns-status" id="statusBox" style="margin-top: 1rem;">
+      Waiting for EEG source selection.
+    </div>
+  </section>
+
+  <section class="ns-kpi-grid" id="summaryGrid">
+    <div class="ns-kpi">
+      <div class="ns-kpi-label">Windows</div>
+      <div class="ns-kpi-value" id="kpiWindows">-</div>
+      <div class="ns-kpi-note">Processed rolling windows</div>
+    </div>
+    <div class="ns-kpi">
+      <div class="ns-kpi-label">Abnormal</div>
+      <div class="ns-kpi-value" id="kpiAbnormal">-</div>
+      <div class="ns-kpi-note">Detected abnormal windows</div>
+    </div>
+    <div class="ns-kpi">
+      <div class="ns-kpi-label">Max Score</div>
+      <div class="ns-kpi-value" id="kpiScore">-</div>
+      <div class="ns-kpi-note">Peak anomaly severity</div>
+    </div>
+    <div class="ns-kpi">
+      <div class="ns-kpi-label">Signal Quality</div>
+      <div class="ns-kpi-value" id="kpiQuality">-</div>
+      <div class="ns-kpi-note">Clean-signal estimate</div>
+    </div>
+  </section>
+
+  <section class="ns-grid">
+    <div class="card ns-col-6">
+      <div class="ns-chart-shell">
+        <div class="ns-chart-title">
+          <strong>Raw EEG</strong>
+          <span>Workspace source preview</span>
+        </div>
+        <div class="ns-chart-box">
+          <svg id="rawChart" class="ns-svg-chart" viewBox="0 0 820 260" preserveAspectRatio="none"></svg>
+        </div>
+        <div class="ns-legend" id="rawLegend"></div>
+      </div>
+    </div>
+
+    <div class="card ns-col-6">
+      <div class="ns-chart-shell">
+        <div class="ns-chart-title">
+          <strong>Clean EEG</strong>
+          <span>After bandpass, notch, normalization, and clipping</span>
+        </div>
+        <div class="ns-chart-box">
+          <svg id="cleanChart" class="ns-svg-chart" viewBox="0 0 820 260" preserveAspectRatio="none"></svg>
+        </div>
+        <div class="ns-legend" id="cleanLegend"></div>
+      </div>
+    </div>
+
+    <div class="card ns-col-6">
+      <div class="ns-chart-shell">
+        <div class="ns-chart-title">
+          <strong>Reconstruction Error</strong>
+          <span>Stage 1 Conv1D autoencoder output</span>
+        </div>
+        <div class="ns-chart-box">
+          <svg id="reconChart" class="ns-svg-chart" viewBox="0 0 820 260" preserveAspectRatio="none"></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="card ns-col-6">
+      <div class="ns-chart-shell">
+        <div class="ns-chart-title">
+          <strong>Anomaly Score</strong>
+          <span>Combined stage score with abnormal windows highlighted</span>
+        </div>
+        <div class="ns-chart-box">
+          <svg id="anomalyChart" class="ns-svg-chart" viewBox="0 0 820 260" preserveAspectRatio="none"></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="card ns-col-4">
+      <div class="card-header">
+        <div class="card-title">Alerts</div>
+        <div class="muted">Threshold-triggered clinical summaries</div>
+      </div>
+      <div class="ns-alert-list" id="alertList">
+        <div class="ns-empty">Alerts will appear here after analysis.</div>
+      </div>
+    </div>
+
+    <div class="card ns-col-8">
+      <div class="card-header">
+        <div class="card-title">Window Features</div>
+        <div class="muted">Band powers, Hjorth parameters, FAA, and signal quality.</div>
+      </div>
+      <div style="overflow:auto;">
+        <table class="ns-feature-table">
+          <thead>
+            <tr>
+              <th>Window</th>
+              <th>Start</th>
+              <th>End</th>
+              <th>FAA</th>
+              <th>Alpha Mean</th>
+              <th>Beta Mean</th>
+              <th>Hjorth Activity</th>
+              <th>Signal Quality</th>
+            </tr>
+          </thead>
+          <tbody id="featureTableBody">
+            <tr><td colspan="8" class="ns-empty">No features yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  const palette = ["#0f766e", "#0284c7", "#f59e0b", "#9333ea", "#ef4444", "#10b981"];
+
+  function csvToList(value) {
+    return value
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+  }
+
+  function setStatus(message, isError = false) {
+    const box = document.getElementById("statusBox");
+    box.textContent = message;
+    box.classList.toggle("error", isError);
+  }
+
+  function legendHtml(series) {
+    return series.map((item, index) => `
+      <div class="ns-legend-item">
+        <span class="ns-legend-swatch" style="background:${palette[index % palette.length]}"></span>
+        <span>${item.name}</span>
+      </div>
+    `).join("");
+  }
+
+  function renderSvgChart(svgId, legendId, payload, options = {}) {
+    const svg = document.getElementById(svgId);
+    if (!svg || !payload || !payload.series || !payload.series.length) {
+      if (svg) svg.innerHTML = '<text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#94a3b8">No chart data</text>';
+      return;
+    }
+
+    const width = 820;
+    const height = 260;
+    const padding = { top: 16, right: 16, bottom: 24, left: 36 };
+    const innerWidth = width - padding.left - padding.right;
+    const innerHeight = height - padding.top - padding.bottom;
+
+    const values = payload.series.flatMap((item) => item.values);
+    const threshold = options.threshold ?? payload.threshold;
+    if (Number.isFinite(threshold)) values.push(threshold);
+
+    const minValue = Math.min(...values);
+    const maxValue = Math.max(...values);
+    const range = maxValue - minValue || 1;
+
+    const xForIndex = (index, length) => padding.left + (index / Math.max(length - 1, 1)) * innerWidth;
+    const yForValue = (value) => padding.top + ((maxValue - value) / range) * innerHeight;
+
+    const gridLines = Array.from({ length: 4 }, (_, idx) => {
+      const y = padding.top + (idx / 3) * innerHeight;
+      return `<line x1="${padding.left}" y1="${y}" x2="${width - padding.right}" y2="${y}" stroke="#e2e8f0" stroke-width="1" />`;
+    }).join("");
+
+    const seriesSvg = payload.series.map((series, index) => {
+      const points = series.values.map((value, idx) => `${xForIndex(idx, series.values.length)},${yForValue(value)}`).join(" ");
+      return `<polyline fill="none" stroke="${palette[index % palette.length]}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points="${points}" />`;
+    }).join("");
+
+    const thresholdSvg = Number.isFinite(threshold)
+      ? `<line x1="${padding.left}" y1="${yForValue(threshold)}" x2="${width - padding.right}" y2="${yForValue(threshold)}" stroke="#dc2626" stroke-dasharray="7 5" stroke-width="1.8" />`
+      : "";
+
+    const highlights = (options.highlights || []).map((rangeInfo) => {
+      const startIndex = payload.timestamps.findIndex((value) => value >= rangeInfo.start);
+      const endIndex = payload.timestamps.findIndex((value) => value >= rangeInfo.end);
+      const start = startIndex >= 0 ? startIndex : 0;
+      const end = endIndex >= 0 ? endIndex : payload.timestamps.length - 1;
+      const x = xForIndex(start, payload.timestamps.length);
+      const xEnd = xForIndex(end, payload.timestamps.length);
+      return `<rect x="${x}" y="${padding.top}" width="${Math.max(2, xEnd - x)}" height="${innerHeight}" fill="rgba(245, 158, 11, 0.12)" />`;
+    }).join("");
+
+    const axes = `
+      <line x1="${padding.left}" y1="${padding.top}" x2="${padding.left}" y2="${height - padding.bottom}" stroke="#94a3b8" stroke-width="1.2" />
+      <line x1="${padding.left}" y1="${height - padding.bottom}" x2="${width - padding.right}" y2="${height - padding.bottom}" stroke="#94a3b8" stroke-width="1.2" />
+      <text x="${padding.left}" y="${padding.top - 4}" fill="#64748b" font-size="11">${maxValue.toFixed(2)}</text>
+      <text x="${padding.left}" y="${height - padding.bottom + 16}" fill="#64748b" font-size="11">${minValue.toFixed(2)}</text>
+      <text x="${width - padding.right - 42}" y="${height - padding.bottom + 16}" fill="#64748b" font-size="11">time</text>
+    `;
+
+    svg.innerHTML = `
+      ${gridLines}
+      ${highlights}
+      ${thresholdSvg}
+      ${seriesSvg}
+      ${axes}
+    `;
+
+    if (legendId) {
+      document.getElementById(legendId).innerHTML = legendHtml(payload.series);
+    }
+  }
+
+  function renderSingleSeriesChart(svgId, payload, options = {}) {
+    if (!payload) {
+      renderSvgChart(svgId, null, { series: [] });
+      return;
+    }
+    renderSvgChart(svgId, null, {
+      timestamps: payload.timestamps,
+      series: [{ name: options.label || "value", values: payload.values || [] }],
+      threshold: payload.threshold,
+    }, options);
+  }
+
+  function updateSummary(summary) {
+    document.getElementById("kpiWindows").textContent = summary.total_windows ?? "-";
+    document.getElementById("kpiAbnormal").textContent = summary.abnormal_windows ?? "-";
+    document.getElementById("kpiScore").textContent = summary.max_anomaly_score != null ? Number(summary.max_anomaly_score).toFixed(3) : "-";
+    document.getElementById("kpiQuality").textContent = summary.signal_quality != null ? `${Math.round(summary.signal_quality * 100)}%` : "-";
+  }
+
+  function renderAlerts(alerts) {
+    const container = document.getElementById("alertList");
+    if (!alerts || !alerts.length) {
+      container.innerHTML = '<div class="ns-empty">No anomaly alerts crossed the configured threshold.</div>';
+      return;
+    }
+    container.innerHTML = alerts.map((alert) => `
+      <article class="ns-alert">
+        <div class="ns-alert-top">
+          <strong>${alert.timestamp}</strong>
+          <span class="ns-alert-badge">${alert.classification}</span>
+        </div>
+        <div style="margin-bottom:0.5rem;color:#78350f;">
+          Score ${Number(alert.anomaly_score).toFixed(3)} | Confidence ${Math.round(Number(alert.confidence) * 100)}%
+        </div>
+        <div><strong>Band Power:</strong> ${alert.explanation.band_power_change}</div>
+        <div><strong>FAA:</strong> ${alert.explanation.FAA}</div>
+        <div><strong>Signal Quality:</strong> ${alert.explanation.signal_quality}</div>
+      </article>
+    `).join("");
+  }
+
+  function renderFeatures(features) {
+    const body = document.getElementById("featureTableBody");
+    if (!features || !features.length) {
+      body.innerHTML = '<tr><td colspan="8" class="ns-empty">No features available.</td></tr>';
+      return;
+    }
+    body.innerHTML = features.slice(0, 16).map((item) => `
+      <tr>
+        <td>${item.window_id}</td>
+        <td>${Number(item.window_start).toFixed(2)}</td>
+        <td>${Number(item.window_end).toFixed(2)}</td>
+        <td>${Number(item.faa).toFixed(3)}</td>
+        <td>${Number(item.band_alpha_mean).toFixed(4)}</td>
+        <td>${Number(item.band_beta_mean).toFixed(4)}</td>
+        <td>${Number(item.hjorth_activity_mean).toFixed(4)}</td>
+        <td>${Math.round(Number(item.signal_quality) * 100)}%</td>
+      </tr>
+    `).join("");
+  }
+
+  async function loadSources() {
+    setStatus("Loading available EEG sources...");
+    try {
+      const response = await fetch("/api/neurosanket/sources");
+      const payload = await response.json();
+      const select = document.getElementById("sourcePath");
+      const files = payload.files || [];
+      if (!files.length) {
+        select.innerHTML = '<option value="">No candidate sources found</option>';
+        setStatus("No compatible EEG sources were found in EEG_DATA or patient_data.", true);
+        return;
+      }
+      select.innerHTML = files.map((file) => `
+        <option value="${file.path}">
+          ${file.name} (${file.extension}, ${(file.size_bytes / (1024 * 1024)).toFixed(2)} MB)
+        </option>
+      `).join("");
+      setStatus(`Loaded ${files.length} candidate EEG sources. Select one to run the NeuroSanket pipeline.`);
+    } catch (error) {
+      setStatus(`Failed to load source files: ${error.message}`, true);
+    }
+  }
+
+  function requestPayload() {
+    return {
+      source_path: document.getElementById("sourcePath").value,
+      sampling_rate: document.getElementById("samplingRate").value ? Number(document.getElementById("samplingRate").value) : null,
+      timestamp_column: document.getElementById("timestampColumn").value || null,
+      eeg_columns: csvToList(document.getElementById("eegColumns").value),
+      accelerometer_columns: csvToList(document.getElementById("accColumns").value),
+      ppg_columns: csvToList(document.getElementById("ppgColumns").value),
+      persist_outputs: true
+    };
+  }
+
+  async function runAnalysis(url) {
+    const payload = requestPayload();
+    if (!payload.source_path) {
+      setStatus("Select an EEG source before running the pipeline.", true);
+      return;
+    }
+    setStatus(url.includes("realtime") ? "Simulating the real-time rolling pipeline..." : "Running NeuroSanket batch analysis...");
+
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.detail || "Unknown analysis error");
+      }
+
+      if (url.includes("realtime")) {
+        setStatus(`Realtime simulation completed with ${data.alerts.length} alerts across ${data.timeline.length} timeline steps.`);
+        renderAlerts(data.alerts || []);
+        renderFeatures(data.final_window?.features || []);
+        renderSingleSeriesChart("reconChart", {
+          timestamps: data.timeline.map((entry) => entry.timestamp),
+          values: data.timeline.map((entry) => entry.reconstruction_error || 0),
+        }, { label: "reconstruction error" });
+        renderSingleSeriesChart("anomalyChart", {
+          timestamps: data.timeline.map((entry) => entry.timestamp),
+          values: data.timeline.map((entry) => entry.anomaly_score || 0),
+          threshold: 0.65,
+        }, { label: "anomaly score" });
+        updateSummary({
+          total_windows: data.timeline.length,
+          abnormal_windows: data.alerts.length,
+          max_anomaly_score: Math.max(0, ...data.timeline.map((entry) => entry.anomaly_score || 0)),
+          signal_quality: null,
+        });
+        return;
+      }
+
+      updateSummary(data.summary || {});
+      renderSvgChart("rawChart", "rawLegend", data.charts?.raw_eeg);
+      renderSvgChart("cleanChart", "cleanLegend", data.charts?.clean_eeg);
+      renderSingleSeriesChart("reconChart", data.charts?.reconstruction_error, { label: "reconstruction error" });
+      renderSingleSeriesChart("anomalyChart", data.charts?.anomaly_score, {
+        label: "anomaly score",
+        threshold: data.charts?.anomaly_score?.threshold,
+        highlights: data.charts?.anomaly_score?.abnormal_windows || [],
+      });
+      renderAlerts(data.alerts || []);
+      renderFeatures(data.features || []);
+      setStatus(`Analysis complete for ${data.summary?.source_path || payload.source_path}. ${data.alerts?.length || 0} alerts generated.`);
+    } catch (error) {
+      setStatus(`Pipeline error: ${error.message}`, true);
+    }
+  }
+
+  document.getElementById("runBatchBtn").addEventListener("click", () => runAnalysis("/api/neurosanket/analyze"));
+  document.getElementById("runRealtimeBtn").addEventListener("click", () => runAnalysis("/api/neurosanket/realtime"));
+  document.getElementById("refreshSourcesBtn").addEventListener("click", loadSources);
+
+  loadSources();
+</script>
+{% endblock %}

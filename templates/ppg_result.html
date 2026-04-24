@@ -1,0 +1,246 @@
+{% extends "layout_base.html" %}
+
+{% block title %}PPG Test Result | Epilepsy Care{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">PPG Test Result: {{ patient.name }}</div>
+    <div class="page-subtitle">
+      Patient ID {{ patient.id }} &bull; Test completed on {{ test.created_at }}
+    </div>
+  </div>
+  <div class="btn-row">
+    <a href="/patients/{{ patient.id }}/ppg/live" class="btn btn-outline">New PPG Test</a>
+    <a href="/patients/{{ patient.id }}" class="btn btn-secondary">Back to Patient</a>
+  </div>
+</div>
+
+<div class="soft-card" style="margin-bottom: 1.5rem; display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+  <div class="pill">
+    <span class="pulse-dot"></span>
+    Test Complete
+  </div>
+  <div class="muted">Duration: {{ "%.1f"|format(ppg_data.get('duration', 0)) }}s | Samples: {{ ppg_data.get('sample_count', 0) }}</div>
+</div>
+
+<div class="stat-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: 1.5rem;">
+  <div class="stat-card" style="background: linear-gradient(135deg, #fee2e2, #fef2f2); border-color: #fca5a5;">
+    <div class="stat-label">Heart Rate</div>
+    <div class="stat-value" style="color: #dc2626;">{{ analysis.heart_rate or '—' }}</div>
+    <div class="muted">BPM</div>
+  </div>
+  <div class="stat-card" style="background: linear-gradient(135deg, #dbeafe, #eff6ff); border-color: #93c5fd;">
+    <div class="stat-label">SpO2</div>
+    <div class="stat-value" style="color: #2563eb;">{{ "%.1f"|format(analysis.spo2) if analysis.spo2 else '—' }}%</div>
+    <div class="muted">Oxygen Saturation</div>
+  </div>
+  <div class="stat-card" style="background: linear-gradient(135deg, #d1fae5, #ecfdf5); border-color: #86efac;">
+    <div class="stat-label">Signal Quality</div>
+    <div class="stat-value" style="font-size: 1.4rem; color: {% if analysis.signal_quality == 'good' %}#059669{% elif analysis.signal_quality == 'fair' %}#d97706{% else %}#dc2626{% endif %};">
+      {% if analysis.signal_quality == 'good' %}✓{% elif analysis.signal_quality == 'fair' %}⚠{% else %}✗{% endif %}
+    </div>
+    <div class="muted">{{ analysis.signal_quality|title }}</div>
+  </div>
+  <div class="stat-card" style="background: linear-gradient(135deg, #fef3c7, #fffbeb); border-color: #fde047;">
+    <div class="stat-label">Peaks Detected</div>
+    <div class="stat-value" style="color: #d97706;">{{ analysis.peaks_detected or 0 }}</div>
+    <div class="muted">Heartbeats</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">Signal Statistics</div>
+  </div>
+  <div class="detail-grid" style="grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));">
+    <div>
+      <h4 style="margin: 0 0 0.75rem 0; color: #374151;">IR Signal</h4>
+      <ul class="detail-list">
+        <li>
+          <span class="detail-label">Mean</span>
+          <span class="detail-value">{{ "%.0f"|format(analysis.ir_mean) if analysis.ir_mean else '—' }}</span>
+        </li>
+        <li>
+          <span class="detail-label">Std Deviation</span>
+          <span class="detail-value">{{ "%.0f"|format(analysis.ir_std) if analysis.ir_std else '—' }}</span>
+        </li>
+      </ul>
+    </div>
+    <div>
+      <h4 style="margin: 0 0 0.75rem 0; color: #374151;">Red Signal</h4>
+      <ul class="detail-list">
+        <li>
+          <span class="detail-label">Mean</span>
+          <span class="detail-value">{{ "%.0f"|format(analysis.red_mean) if analysis.red_mean else '—' }}</span>
+        </li>
+        <li>
+          <span class="detail-label">Std Deviation</span>
+          <span class="detail-value">{{ "%.0f"|format(analysis.red_std) if analysis.red_std else '—' }}</span>
+        </li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+{% if analysis.recommendations and analysis.recommendations|length > 0 %}
+<div class="card" style="border-left: 4px solid #f59e0b;">
+  <div class="card-header">
+    <div class="card-title">Clinical Recommendations</div>
+  </div>
+  <ul style="margin: 0; padding-left: 1.5rem; line-height: 1.8;">
+    {% for rec in analysis.recommendations %}
+    <li style="margin-bottom: 0.5rem; color: #374151;">{{ rec }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">PPG Signal Visualization</div>
+    <div class="muted">Complete signal waveform</div>
+  </div>
+  <div style="background: #020617; border-radius: 0.75rem; padding: 1rem; margin-bottom: 1rem;">
+    <canvas id="ppgChart" style="width: 100%; height: 400px; display: block;"></canvas>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">Test Information</div>
+  </div>
+  <ul class="detail-list">
+    <li>
+      <span class="detail-label">Test ID</span>
+      <span class="detail-value">#{{ test.id }}</span>
+    </li>
+    <li>
+      <span class="detail-label">Test Name</span>
+      <span class="detail-value">{{ test.test_name }}</span>
+    </li>
+    <li>
+      <span class="detail-label">Date & Time</span>
+      <span class="detail-value">{{ test.created_at }}</span>
+    </li>
+    <li>
+      <span class="detail-label">Duration</span>
+      <span class="detail-value">{{ "%.1f"|format(ppg_data.get('duration', 0)) }} seconds</span>
+    </li>
+    <li>
+      <span class="detail-label">Total Samples</span>
+      <span class="detail-value">{{ ppg_data.get('sample_count', 0) }}</span>
+    </li>
+    <li>
+      <span class="detail-label">Sampling Rate</span>
+      <span class="detail-value">
+        {% set duration = ppg_data.get('duration', 0) %}
+        {% set count = ppg_data.get('sample_count', 0) %}
+        {{ "%.1f"|format(count / duration) if duration > 0 else '—' }} Hz
+      </span>
+    </li>
+  </ul>
+</div>
+
+<div class="card" style="background: #f0f9ff; border-color: #bae6fd;">
+  <div class="card-header">
+    <div class="card-title">Analysis Note</div>
+  </div>
+  <p class="muted" style="margin: 0; line-height: 1.6;">
+    {{ analysis.analysis_note or 'PPG analysis completed. Results are indicative and should be interpreted by a qualified clinician in conjunction with other clinical findings.' }}
+  </p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  // Load PPG data from template
+  const ppgData = {{ ppg_data|tojson|safe }};
+  
+  // Prepare chart data
+  const irData = ppgData.ir_data || [];
+  const redData = ppgData.red_data || [];
+  const timestamps = ppgData.timestamps || [];
+  
+  // Limit data points for performance (show every Nth point if too many)
+  const maxPoints = 1000;
+  const step = Math.max(1, Math.floor(irData.length / maxPoints));
+  const sampledIr = [];
+  const sampledRed = [];
+  const sampledTime = [];
+  
+  for (let i = 0; i < irData.length; i += step) {
+    sampledIr.push(irData[i]);
+    sampledRed.push(redData[i]);
+    sampledTime.push(timestamps[i] ? timestamps[i].toFixed(1) : i);
+  }
+  
+  // Create chart
+  const ctx = document.getElementById('ppgChart').getContext('2d');
+  const ppgChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: sampledTime,
+      datasets: [
+        {
+          label: 'IR PPG',
+          data: sampledIr,
+          borderColor: '#e63946',
+          backgroundColor: 'rgba(230, 57, 70, 0.1)',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          tension: 0.4
+        },
+        {
+          label: 'Red PPG',
+          data: sampledRed,
+          borderColor: '#06d6a0',
+          backgroundColor: 'rgba(6, 214, 160, 0.1)',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          tension: 0.4
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: {
+        intersect: false,
+        mode: 'index'
+      },
+      plugins: {
+        legend: {
+          display: true,
+          position: 'top'
+        },
+        tooltip: {
+          enabled: true
+        }
+      },
+      scales: {
+        x: {
+          display: true,
+          title: {
+            display: true,
+            text: 'Time (s)'
+          },
+          grid: {
+            color: 'rgba(255, 255, 255, 0.1)'
+          }
+        },
+        y: {
+          display: true,
+          title: {
+            display: true,
+            text: 'PPG Value'
+          },
+          grid: {
+            color: 'rgba(255, 255, 255, 0.1)'
+          }
+        }
+      }
+    }
+  });
+</script>
+{% endblock %}
+

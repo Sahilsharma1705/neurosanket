@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Login | Epilepsy Care</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="login-page">
+      <div class="login-card">
+        <div class="login-title">Admin Login</div>
+        <div class="login-subtitle">
+          Hospital admin access. Use your admin credentials.
+        </div>
+        <form
+          action="/admin/login"
+          method="post"
+          onsubmit="return validateAdminLoginForm(event)"
+          novalidate
+        >
+          <div>
+            <label for="username">Admin Email</label>
+            <input
+              type="text"
+              id="username"
+              name="username"
+              value="admin@hospital.com"
+              required
+            />
+            <div id="usernameError" class="error-text" style="display: none">
+              Email is required.
+            </div>
+          </div>
+          <div>
+            <label for="password">Password</label>
+            <input
+              type="password"
+              id="password"
+              name="password"
+              required
+            />
+            <div id="passwordError" class="error-text" style="display: none">
+              Password is required.
+            </div>
+          </div>
+
+          {% if error %}
+          <div class="error-text">{{ error }}</div>
+          {% endif %}
+
+          <div class="btn-row" style="margin-top: 1.25rem">
+            <a href="/" class="btn btn-secondary">Back</a>
+            <button type="submit" class="btn">Admin Login</button>
+          </div>
+
+          <p class="muted" style="margin-top: 0.75rem">
+            Demo admin credentials:
+            <strong>admin@hospital.com / admin123</strong>
+          </p>
+        </form>
+      </div>
+    </div>
+
+    <script>
+      function validateAdminLoginForm(event) {
+        var username = document.getElementById("username");
+        var password = document.getElementById("password");
+        var valid = true;
+
+        if (!username.value.trim()) {
+          document.getElementById("usernameError").style.display = "block";
+          valid = false;
+        } else {
+          document.getElementById("usernameError").style.display = "none";
+        }
+
+        if (!password.value.trim()) {
+          document.getElementById("passwordError").style.display = "block";
+          valid = false;
+        } else {
+          document.getElementById("passwordError").style.display = "none";
+        }
+
+        if (!valid) {
+          event.preventDefault();
+        }
+        return valid;
+      }
+    </script>
+  </body>
+  </html>
+
+

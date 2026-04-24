@@ -1,0 +1,249 @@
+{% extends "layout_base.html" %}
+{% block title %}Alzheimer Detection Test | Epilepsy Care{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Alzheimer Detection Test: {{ patient.name }}</div>
+    <div class="page-subtitle">
+      Patient ID {{ patient.id }} &bull; Upload file for automated Alzheimer detection analysis.
+    </div>
+  </div>
+  <div class="btn-row">
+    <a href="/patients/{{ patient.id }}" class="btn btn-secondary">Back to Patient</a>
+  </div>
+</div>
+<div class="card">
+  <div class="card-header">
+  <div class="card-title">Select File for Alzheimer Detection</div>
+  <div class="muted">Files from <code>EEG_DATA</code> (CSV, TXT, JSON, FTR, EDF, DAT, TSV)</div>
+  </div>
+ 
+  <div class="soft-card" style="margin-bottom: 1.5rem; padding: 1.5rem;">
+    <form id="alzheimerUploadForm">
+      <div style="margin-bottom: 1.5rem;">
+        <label for="alzFileSelect" style="display: block; margin-bottom: 0.5rem; font-weight: 500;">Choose data file from EEG_DATA:</label>
+        <select id="alzFileSelect" required style="width: 100%; padding: 0.5rem; border: 1px solid #e2e8f0; border-radius: 8px;">
+          <option value="">Loading files...</option>
+        </select>
+        <div class="muted" style="margin-top: 0.5rem; font-size: 0.875rem;">
+          <strong>Note:</strong> Files are read directly from <code>EEG_DATA</code>; only the analysis result is saved to the patient record.
+        </div>
+      </div>
+     
+      <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+        <button type="submit" class="btn" id="analyzeBtn">Analyze for Alzheimer</button>
+        <button type="button" class="btn btn-secondary" id="cancelBtn" onclick="window.location.href='/patients/{{ patient.id }}'">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+<div class="card" id="analysisCard" style="display: none;">
+  <div class="card-header">
+    <div class="card-title">Analysis Status</div>
+  </div>
+  <div class="soft-card" style="padding: 1.5rem;">
+    <div id="analysisStatus" style="text-align: center; padding: 2rem;">
+      <!-- Status will be updated dynamically -->
+    </div>
+  </div>
+</div>
+<div class="card" id="resultCard" style="display: none;">
+  <div class="card-header">
+    <div class="card-title">Analysis Results</div>
+  </div>
+  <div class="soft-card" style="padding: 1.5rem;">
+    <div id="resultContent">
+      <!-- Results will be displayed here -->
+    </div>
+  </div>
+</div>
+<style>
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+.spinner {
+  border: 4px solid #f3f4f6;
+  border-top: 4px solid #3b82f6;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  animation: spin 1s linear infinite;
+  margin: 0 auto 1rem;
+}
+.result-success {
+  background: linear-gradient(135deg, #06d6a0, #059669);
+  color: white;
+  padding: 1.5rem;
+  border-radius: 0.75rem;
+  text-align: center;
+  margin-bottom: 1.5rem;
+}
+.result-success h3 {
+  margin: 0 0 0.5rem 0;
+  font-size: 1.5rem;
+}
+.result-warning {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: white;
+  padding: 1.5rem;
+  border-radius: 0.75rem;
+  text-align: center;
+  margin-bottom: 1.5rem;
+}
+.result-warning h3 {
+  margin: 0 0 0.5rem 0;
+  font-size: 1.5rem;
+}
+.doctor-note {
+  background: #f8fafc;
+  border-left: 4px solid #3b82f6;
+  padding: 1rem;
+  border-radius: 0.5rem;
+  margin-top: 1rem;
+}
+.doctor-note h4 {
+  margin: 0 0 0.5rem 0;
+  color: #1e40af;
+  font-size: 1rem;
+}
+.doctor-note p {
+  margin: 0;
+  color: #475569;
+  line-height: 1.6;
+}
+</style>
+<script>
+(function() {
+  const patientId = Number('{{ patient.id }}');
+  const selectEl = document.getElementById('alzFileSelect');
+  const formEl = document.getElementById('alzheimerUploadForm');
+  const analyzeBtn = document.getElementById('analyzeBtn');
+  const analysisCard = document.getElementById('analysisCard');
+  const resultCard = document.getElementById('resultCard');
+  const analysisStatus = document.getElementById('analysisStatus');
+  const resultContent = document.getElementById('resultContent');
+
+  async function loadFiles() {
+    try {
+      const res = await fetch(`/api/eeg-data/list?patient_id=${patientId}&test_type=alzheimer`);
+      if (!res.ok) throw new Error('Unable to load EEG_DATA files');
+      const data = await res.json();
+      selectEl.innerHTML = '';
+      if (!data.files || data.files.length === 0) {
+        selectEl.innerHTML = '<option value="">No compatible files found in EEG_DATA</option>';
+        selectEl.disabled = true;
+        analyzeBtn.disabled = true;
+        return;
+      }
+      selectEl.disabled = false;
+      analyzeBtn.disabled = false;
+      selectEl.appendChild(new Option('Select a file...', ''));
+      data.files.forEach(f => {
+        selectEl.appendChild(new Option(f.relative_path, f.relative_path));
+      });
+    } catch (err) {
+      selectEl.innerHTML = '<option value="">Error loading files</option>';
+      selectEl.disabled = true;
+      analyzeBtn.disabled = true;
+      console.error(err);
+    }
+  }
+
+  loadFiles();
+
+  formEl.addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const selected = selectEl.value;
+    if (!selected) {
+      alert('Please select a file from EEG_DATA');
+      return;
+    }
+
+    const lower = selected.toLowerCase();
+    const isCSV = lower.endsWith('.csv');
+
+    analysisCard.style.display = 'block';
+    resultCard.style.display = 'none';
+    analyzeBtn.disabled = true;
+    analysisStatus.innerHTML = `
+      <div class="spinner"></div>
+      <div style="font-size: 1.1rem; font-weight: 500; margin-bottom: 0.5rem;">Analyzing data</div>
+      <div class="muted" style="margin-top: 0.5rem;">This may take a few moments</div>
+    `;
+
+    try {
+      const resp = await fetch('/api/alzheimer/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          patient_id: patientId,
+          file_path: `EEG_DATA/${selected}`,
+          is_csv: isCSV
+        })
+      });
+
+      if (!resp.ok) {
+        const errData = await resp.json().catch(() => ({ message: 'Unknown error' }));
+        throw new Error(errData.message || 'Server error');
+      }
+
+      const analysisData = await resp.json();
+
+      if (analysisData.status === 'saved' || analysisData.status === 'complete') {
+        const hasAlzheimer = analysisData.analysis?.result === 'Detected';
+        const processingTime = analysisData.analysis?.processing_time || (isCSV ? 'Immediate' : '30 seconds');
+        const confidence = analysisData.analysis?.confidence || (hasAlzheimer ? '0.75' : 'N/A');
+
+        const resultBoxClass = hasAlzheimer ? 'result-warning' : 'result-success';
+        const iconAndTitle = hasAlzheimer ? '<h3>⚠ Alzheimer Detected</h3>' : '<h3>✓ No Alzheimer Detected</h3>';
+
+        const resultHTML = `
+          <div class="${resultBoxClass}">
+            ${iconAndTitle}
+            <p style="margin: 0; opacity: 0.9;">
+              ${hasAlzheimer ? 'Potential Alzheimer markers detected. Please review with clinical evaluation.' : 'No Alzheimer markers detected in the selected file.'}
+            </p>
+            ${hasAlzheimer ? `<p style="margin: 0.5rem 0 0; opacity: 0.9;"><strong>Confidence:</strong> ${confidence}</p>` : ''}
+          </div>
+
+          <div class="doctor-note">
+            <h4>📋 Clinical Note</h4>
+            <p>
+              ${analysisData.analysis?.analysis_note || 'Review results alongside clinical assessments.'}
+            </p>
+          </div>
+
+          <div style="margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid #e2e8f0;">
+            <div class="muted" style="font-size: 0.875rem;">
+              <strong>File:</strong> ${selected}<br>
+              <strong>Processing Time:</strong> ${processingTime}<br>
+              <strong>Analysis Date:</strong> ${new Date().toLocaleString()}
+            </div>
+          </div>
+        `;
+
+        resultContent.innerHTML = resultHTML;
+        analysisCard.style.display = 'none';
+        resultCard.style.display = 'block';
+      } else {
+        analysisStatus.innerHTML = `
+          <div style="color: #dc2626; padding: 1rem;">
+            <strong>Error:</strong> ${analysisData.message || 'Unknown error occurred'}
+          </div>
+        `;
+        analyzeBtn.disabled = false;
+      }
+    } catch (error) {
+      analysisStatus.innerHTML = `
+        <div style="color: #dc2626; padding: 1rem;">
+          <strong>Error:</strong> ${error.message}
+        </div>
+      `;
+      analysisCard.style.display = 'block';
+      analyzeBtn.disabled = false;
+    }
+  });
+})();
+</script>
+{% endblock %}

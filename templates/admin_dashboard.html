@@ -1,0 +1,103 @@
+{% extends "layout_base.html" %}
+
+{% block title %}Admin Dashboard | Epilepsy Care{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Admin – Clinician Overview</div>
+    <div class="page-subtitle">
+      See all registered clinicians, their activity, and patient counts.
+      {% if pending_count > 0 %}
+      <span style="color: #ff9800; font-weight: bold;">{{ pending_count }} pending approval(s)</span>
+      {% endif %}
+    </div>
+  </div>
+  <div class="btn-row">
+    <a href="/admin/clinicians" class="btn">Manage Clinicians</a>
+    <a href="/admin/patients" class="btn btn-outline">View All Patients</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">Clinicians</div>
+    <div class="muted">
+      Total clinicians: {{ clinicians|length }}
+    </div>
+  </div>
+  <div class="soft-card" style="margin-bottom: 1rem;">
+    <form method="get" action="/admin/dashboard" style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+      <input 
+        type="text" 
+        name="search" 
+        placeholder="Search clinicians by name or email..." 
+        value="{{ search }}"
+        style="flex: 1; min-width: 220px;"
+      />
+      <button type="submit" class="btn btn-outline">Search</button>
+      {% if search %}
+      <a href="/admin/dashboard" class="btn btn-secondary">Clear</a>
+      {% endif %}
+    </form>
+  </div>
+
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Status</th>
+          <th>Patients (count)</th>
+          <th>Recent Patients</th>
+          <th>Created At</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if clinicians %}
+        {% for c in clinicians %}
+        <tr>
+          <td>{{ c.id }}</td>
+          <td>{{ c.full_name }}</td>
+          <td>{{ c.email }}</td>
+          <td>
+            <span class="tag {% if c.approval_status == 'approved' %}tag-success{% elif c.approval_status == 'pending' %}tag-warning{% else %}tag-critical{% endif %}">
+              {{ c.approval_status|title }}
+            </span>
+          </td>
+          <td>{{ c.patient_count }}</td>
+          <td>
+            {% if c.patients %}
+            <span class="muted">
+              {% for p in c.patients %}
+                <a href="/patients/{{ p.id }}" style="color: var(--primary-color);">{{ p.name }}</a>{% if not loop.last %}, {% endif %}
+              {% endfor %}
+              {% if c.patient_count > c.patients|length %} and more...{% endif %}
+            </span>
+            {% else %}
+            <span class="muted">No patients yet</span>
+            {% endif %}
+          </td>
+          <td>{{ c.created_at }}</td>
+          <td>
+            <a href="/admin/clinicians/{{ c.id }}" class="btn btn-outline" style="padding: 0.25rem 0.5rem; font-size: 0.875rem;">View Profile</a>
+          </td>
+        </tr>
+        {% endfor %}
+        {% else %}
+        <tr>
+          <td colspan="6" class="empty-state">
+            No clinicians registered yet. Ask users to sign up from the login page.
+          </td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+

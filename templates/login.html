@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#2563eb" />
+    <meta name="description" content="Epilepsy Care Portal - Hospital Neurology & Seizure Monitoring System" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Epilepsy Care" />
+    <title>Epilepsy Care | Login</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+    <link rel="manifest" href="/static/manifest.json" />
+    <link rel="apple-touch-icon" href="/static/icon-192.png" />
+    <link rel="icon" type="image/png" href="/static/icon-192.png" />
+
+    <!-- GOOGLE AUTH SDK -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+    <style>
+      /* optional: keep google button centered */
+      .google-btn-wrapper {
+        margin-top: 1rem;
+        display: flex;
+        justify-content: center;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="login-page">
+      <div class="login-card">
+        <div class="login-title">Epilepsy Care Portal</div>
+        <div class="login-subtitle">
+          Clinician login with email. For admin, use the <strong>Admin Login</strong> button.
+        </div>
+
+        <!-- NORMAL LOGIN FORM -->
+        <form
+          action="/login"
+          method="post"
+          onsubmit="return validateLoginForm(event)"
+          novalidate
+        >
+          <div>
+            <label for="username">Email</label>
+            <input
+              type="text"
+              id="username"
+              name="username"
+              autocomplete="username"
+              required
+            />
+            <div id="usernameError" class="error-text" style="display: none">
+              Username is required.
+            </div>
+          </div>
+
+          <div>
+            <label for="password">Password</label>
+            <input
+              type="password"
+              id="password"
+              name="password"
+              autocomplete="current-password"
+              required
+            />
+            <div id="passwordError" class="error-text" style="display: none">
+              Password is required.
+            </div>
+          </div>
+
+          {% if error %}
+          <div class="error-text">{{ error }}</div>
+          {% endif %}
+
+          <div class="btn-row" style="margin-top: 1.25rem">
+            <button type="submit" class="btn">Clinician Login</button>
+            <a href="/admin/login" class="btn btn-secondary">Admin Login</a>
+          </div>
+
+          <p class="muted" style="margin-top: 0.75rem">
+            New clinician? <a href="/clinicians/register">Register here</a>.
+          </p>
+        </form>
+
+        <!-- GOOGLE LOGIN BUTTON -->
+        <div class="google-btn-wrapper">
+          <div
+            id="g_id_onload"
+            data-client_id="894395795708-2mo5f05b59933co493ejjtm7tugeqhjt.apps.googleusercontent.com"
+            data-context="signin"
+            data-ux_mode="popup"
+            data-callback="handleGoogleLogin"
+            data-auto_select="false"
+          ></div>
+
+          <div
+            class="g_id_signin"
+            data-type="standard"
+            data-shape="rectangular"
+            data-theme="outline"
+            data-text="signin_with"
+            data-size="large"
+          ></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // VALIDATION
+      function validateLoginForm(event) {
+        var username = document.getElementById("username");
+        var password = document.getElementById("password");
+        var valid = true;
+
+        if (!username.value.trim()) {
+          document.getElementById("usernameError").style.display = "block";
+          valid = false;
+        } else {
+          document.getElementById("usernameError").style.display = "none";
+        }
+
+        if (!password.value.trim()) {
+          document.getElementById("passwordError").style.display = "block";
+          valid = false;
+        } else {
+          document.getElementById("passwordError").style.display = "none";
+        }
+
+        if (!valid) {
+          event.preventDefault();
+        }
+        return valid;
+      }
+
+      // GOOGLE LOGIN CALLBACK
+      async function handleGoogleLogin(response) {
+        const idToken = response.credential;
+
+        // send token to backend
+        let res = await fetch("/google-auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: idToken }),
+        });
+
+        const data = await res.json();
+        
+        if (data.status === "ok") {
+          // Login successful
+          window.location.href = data.redirect || "/dashboard";
+        } else if (data.status === "register") {
+          // Need to complete registration (new account)
+          window.location.href = data.redirect || "/clinicians/register";
+        } else if (data.status === "already_registered") {
+          // Account already exists but pending approval
+          alert(data.message || "This email is already registered. Please wait for admin approval.");
+        } else {
+          // Error (paused or other)
+          alert(data.message || "Google Login Failed");
+        }
+      }
+    </script>
+  </body>
+</html>

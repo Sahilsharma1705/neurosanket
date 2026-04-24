@@ -1,0 +1,141 @@
+{% extends "layout_base.html" %}
+
+{% block title %}Edit Patient | Epilepsy Care{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Edit Patient: {{ patient.name }}</div>
+    <div class="page-subtitle">
+      Update patient information and medical details.
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">Patient Demographics &amp; Status</div>
+  </div>
+  <form
+    action="/patients/{{ patient.id }}/edit"
+    method="post"
+    onsubmit="return validatePatientForm(event)"
+    novalidate
+  >
+    <div class="form-row">
+      <div>
+        <label for="name">Full Name</label>
+        <input type="text" id="name" name="name" value="{{ patient.name }}" required />
+        <div id="nameError" class="error-text" style="display: none">
+          Name is required.
+        </div>
+      </div>
+      <div>
+        <label for="age">Age</label>
+        <input type="number" id="age" name="age" min="0" max="130" value="{{ patient.age }}" required />
+        <div id="ageError" class="error-text" style="display: none">
+          Please enter a valid age.
+        </div>
+      </div>
+      <div>
+        <label for="gender">Gender</label>
+        <select id="gender" name="gender" required>
+          <option value="">Select</option>
+          <option value="Male" {% if patient.gender == 'Male' %}selected{% endif %}>Male</option>
+          <option value="Female" {% if patient.gender == 'Female' %}selected{% endif %}>Female</option>
+          <option value="Other" {% if patient.gender == 'Other' %}selected{% endif %}>Other</option>
+        </select>
+        <div id="genderError" class="error-text" style="display: none">
+          Please select gender.
+        </div>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div>
+        <label for="contact">Contact</label>
+        <input type="text" id="contact" name="contact" value="{{ patient.contact or '' }}" />
+      </div>
+      <div>
+        <label for="epilepsy_status">Epilepsy Status</label>
+        <select id="epilepsy_status" name="epilepsy_status" required>
+          <option value="">Select</option>
+          <option value="New diagnosis" {% if patient.epilepsy_status == 'New diagnosis' %}selected{% endif %}>New diagnosis</option>
+          <option value="Under follow-up" {% if patient.epilepsy_status == 'Under follow-up' %}selected{% endif %}>Under follow-up</option>
+          <option value="Refractory" {% if patient.epilepsy_status == 'Refractory' %}selected{% endif %}>Refractory</option>
+          <option value="Remission" {% if patient.epilepsy_status == 'Remission' %}selected{% endif %}>Remission</option>
+        </select>
+        <div id="statusError" class="error-text" style="display: none">
+          Please select status.
+        </div>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div>
+        <label for="blood_pressure">Blood Pressure</label>
+        <input type="text" id="blood_pressure" name="blood_pressure" value="{{ patient.blood_pressure or '' }}" placeholder="e.g., 120/80" />
+      </div>
+      <div>
+        <label for="sugar_level">Sugar Level (mg/dL)</label>
+        <input type="text" id="sugar_level" name="sugar_level" value="{{ patient.sugar_level or '' }}" placeholder="e.g., 100" />
+      </div>
+    </div>
+
+    <div>
+      <label for="address">Address</label>
+      <textarea id="address" name="address">{{ patient.address or '' }}</textarea>
+    </div>
+
+    <div class="btn-row">
+      <a href="/patients/{{ patient.id }}" class="btn btn-secondary">Cancel</a>
+      <button type="submit" class="btn">Update Patient</button>
+    </div>
+  </form>
+</div>
+
+<script>
+  function validatePatientForm(event) {
+    var name = document.getElementById("name");
+    var age = document.getElementById("age");
+    var gender = document.getElementById("gender");
+    var status = document.getElementById("epilepsy_status");
+
+    var valid = true;
+
+    if (!name.value.trim()) {
+      document.getElementById("nameError").style.display = "block";
+      valid = false;
+    } else {
+      document.getElementById("nameError").style.display = "none";
+    }
+
+    if (!age.value || age.value < 0 || age.value > 130) {
+      document.getElementById("ageError").style.display = "block";
+      valid = false;
+    } else {
+      document.getElementById("ageError").style.display = "none";
+    }
+
+    if (!gender.value) {
+      document.getElementById("genderError").style.display = "block";
+      valid = false;
+    } else {
+      document.getElementById("genderError").style.display = "none";
+    }
+
+    if (!status.value) {
+      document.getElementById("statusError").style.display = "block";
+      valid = false;
+    } else {
+      document.getElementById("statusError").style.display = "none";
+    }
+
+    if (!valid) {
+      event.preventDefault();
+    }
+    return valid;
+  }
+</script>
+{% endblock %}
+

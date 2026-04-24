@@ -1,0 +1,99 @@
+{% extends "layout_base.html" %}
+
+{% block title %}Patients | Epilepsy Care{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">All Patients</div>
+    <div class="page-subtitle">
+      Search and open any patient enrolled in the epilepsy registry.
+    </div>
+  </div>
+  <div class="btn-row">
+    <a href="/patients/new" class="btn">Add New Patient</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">Patients</div>
+    <div class="muted">
+      Showing {{ patients|length }} record{% if patients|length != 1 %}s{% endif %}.
+    </div>
+  </div>
+  <div class="soft-card" style="margin-bottom: 1rem;">
+    <form method="get" action="/patients" style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+      <input 
+        type="text" 
+        name="search" 
+        placeholder="Search by name, contact, or address..." 
+        value="{{ search }}"
+        style="flex: 1; min-width: 220px;"
+      />
+      <button type="submit" class="btn btn-outline">Search</button>
+      {% if search %}
+      <a href="/patients" class="btn btn-secondary">Clear</a>
+      {% endif %}
+    </form>
+    <div style="margin-top: 0.6rem; display: flex; gap: 0.4rem; flex-wrap: wrap;">
+      <button class="quick-filter" onclick="location.href='/patients?search=Refractory'">Refractory</button>
+      <button class="quick-filter" onclick="location.href='/patients?search=Remission'">Remission</button>
+      <button class="quick-filter" onclick="location.href='/patients'">Show all</button>
+    </div>
+  </div>
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Photo</th>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Age</th>
+          <th>Gender</th>
+          <th>Epilepsy Status</th>
+          <th>Created At</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if patients %}
+        {% for p in patients %}
+        <tr>
+          <td>
+            {% if p.photo_path %}
+            <img src="/patients/{{ p.id }}/photo" alt="{{ p.name }}" style="width: 50px; height: 50px; border-radius: 8px; object-fit: cover; border: 1px solid #e5e7eb;" />
+            {% else %}
+            <span style="display: inline-block; width: 50px; height: 50px; background: #f3f4f6; border-radius: 8px; text-align: center; line-height: 50px;">📷</span>
+            {% endif %}
+          </td>
+          <td>{{ p.id }}</td>
+          <td>{{ p.name }}</td>
+          <td>{{ p.age }}</td>
+          <td>{{ p.gender }}</td>
+          <td>
+            <span
+              class="tag {% if p.epilepsy_status in ['Refractory'] %}tag-critical{% elif p.epilepsy_status in ['Remission'] %}tag-success{% endif %}"
+              >{{ p.epilepsy_status or '—' }}</span
+            >
+          </td>
+          <td>{{ p.created_at }}</td>
+          <td>
+            <a href="/patients/{{ p.id }}" class="btn btn-outline"
+              >Open Chart</a
+            >
+          </td>
+        </tr>
+        {% endfor %}
+        {% else %}
+        <tr>
+          <td colspan="8" class="empty-state">No patients found yet.</td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+

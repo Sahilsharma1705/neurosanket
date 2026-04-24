@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Register Clinician | Epilepsy Care</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="login-page">
+      <div class="login-card">
+        <div class="login-title">Clinician Registration</div>
+        <div class="login-subtitle">
+          Create an account to manage epilepsy patients.
+        </div>
+
+        {% if error %}
+        <div class="error-text" style="display: block; margin-bottom: 1rem;">
+          {{ error }}
+        </div>
+        {% endif %}
+
+        {% if success %}
+        <div
+          style="
+            margin-bottom: 1rem;
+            padding: 0.9rem 1rem;
+            border-radius: 0.85rem;
+            background: #ecfdf5;
+            color: #166534;
+            border: 1px solid #bbf7d0;
+          "
+        >
+          {{ success }}
+        </div>
+        {% endif %}
+
+        {% if is_pending %}
+        <div
+          style="
+            margin-bottom: 1rem;
+            padding: 0.9rem 1rem;
+            border-radius: 0.85rem;
+            background: #eff6ff;
+            color: #1d4ed8;
+            border: 1px solid #bfdbfe;
+          "
+        >
+          Your email is already known to the system. Complete the form below and verify your email again to update your pending registration.
+        </div>
+        {% endif %}
+
+        <form
+          action="/clinicians/register"
+          method="post"
+          onsubmit="return validateRegisterForm(event)"
+          novalidate
+        >
+          <div>
+            <label for="full_name">Full Name</label>
+            <input
+              type="text"
+              id="full_name"
+              name="full_name"
+              value="{{ prefill_name or '' }}"
+              required
+            />
+            <div id="nameError" class="error-text" style="display: none">
+              Full name is required.
+            </div>
+          </div>
+
+          <div>
+            <label for="email">Email</label>
+            <input
+              type="email"
+              id="email"
+              name="email"
+              value="{{ prefill_email or '' }}"
+              required
+            />
+            <div id="emailError" class="error-text" style="display: none">
+              Valid email is required.
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="btn"
+            style="width: 100%; margin-top: 5px"
+            onclick="sendOTP()"
+          >
+            Send Verification OTP
+          </button>
+
+          <div id="otpSection" style="display: none; margin-top: 0.5rem">
+            <label for="otp">Enter OTP</label>
+            <input type="text" id="otp" name="otp" placeholder="Enter OTP" />
+            <div id="otpError" class="error-text" style="display: none">
+              Invalid OTP.
+            </div>
+
+            <button
+              type="button"
+              class="btn"
+              style="width: 100%; margin-top: 0.5rem"
+              onclick="verifyOTP()"
+            >
+              Verify Email
+            </button>
+
+            <div id="otpStatus" class="muted" style="margin-top: 0.5rem"></div>
+          </div>
+
+          <div>
+            <label for="degree">Degree</label>
+            <input type="text" id="degree" name="degree" required />
+            <div id="degreeError" class="error-text" style="display: none">
+              Degree is required.
+            </div>
+          </div>
+
+          <div>
+            <label for="phone">Phone Number</label>
+            <input type="text" id="phone" name="phone" required />
+            <div id="phoneError" class="error-text" style="display: none">
+              Phone number is required.
+            </div>
+          </div>
+
+          <div>
+            <label for="gender">Gender</label>
+            <select id="gender" name="gender" required>
+              <option value="">Select</option>
+              <option>Male</option>
+              <option>Female</option>
+              <option>Other</option>
+            </select>
+            <div id="genderError" class="error-text" style="display: none">
+              Select gender.
+            </div>
+          </div>
+
+          <div>
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" required />
+            <div id="passwordError" class="error-text" style="display: none">
+              Password is required (min 4 chars).
+            </div>
+          </div>
+
+          <div>
+            <label for="confirm_password">Confirm Password</label>
+            <input
+              type="password"
+              id="confirm_password"
+              name="confirm_password"
+              required
+            />
+            <div
+              id="confirmPasswordError"
+              class="error-text"
+              style="display: none"
+            >
+              Passwords must match.
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-top: 1.25rem">
+            <a href="/" class="btn btn-secondary">Back</a>
+            <button
+              type="submit"
+              class="btn"
+              id="registerBtn"
+              {% if not email_verified %}disabled{% endif %}
+            >
+              Register
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script>
+      function updateVerificationState(isVerified, message) {
+        const otpStatus = document.getElementById("otpStatus");
+        const otpError = document.getElementById("otpError");
+        const registerBtn = document.getElementById("registerBtn");
+
+        otpStatus.innerText = message || "";
+        otpStatus.style.color = isVerified ? "green" : "#475569";
+        if (isVerified) {
+          otpError.style.display = "none";
+        }
+        registerBtn.disabled = !isVerified;
+      }
+
+      async function sendOTP() {
+        const email = document.getElementById("email").value;
+        if (!email || !email.includes("@")) {
+          document.getElementById("emailError").style.display = "block";
+          return;
+        }
+
+        try {
+          const res = await fetch("/send-otp", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email }),
+          });
+
+          const data = await res.json();
+          document.getElementById("otpSection").style.display = "block";
+          document.getElementById("otpError").style.display = "none";
+
+          if (!res.ok || data.status === "error") {
+            updateVerificationState(false, data.message || "Failed to send OTP.");
+            return;
+          }
+
+          updateVerificationState(false, data.message || "OTP sent to your email!");
+          document.getElementById("otp").focus();
+        } catch (error) {
+          document.getElementById("otpSection").style.display = "block";
+          updateVerificationState(false, "Failed to send OTP. Please try again.");
+        }
+      }
+
+      async function verifyOTP() {
+        const otp = document.getElementById("otp").value;
+        const otpError = document.getElementById("otpError");
+        otpError.style.display = "none";
+
+        try {
+          const res = await fetch("/verify-otp", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ otp }),
+          });
+
+          const data = await res.json();
+
+          if (res.ok && data.status === "verified") {
+            updateVerificationState(true, "Verified. You can now submit the form.");
+          } else {
+            otpError.style.display = "block";
+            updateVerificationState(false, data.message || "Invalid OTP.");
+          }
+        } catch (error) {
+          otpError.style.display = "block";
+          updateVerificationState(false, "Verification failed. Please try again.");
+        }
+      }
+
+      function validateRegisterForm(event) {
+        const otpStatus = document.getElementById("otpStatus").innerText;
+        if (!otpStatus.includes("Verified")) {
+          alert("Please verify your email first!");
+          return false;
+        }
+        return true;
+      }
+
+      document.addEventListener("DOMContentLoaded", function () {
+        const prefilledEmail = document.getElementById("email").value;
+        if (prefilledEmail) {
+          document.getElementById("otpSection").style.display = "block";
+        }
+
+        {% if email_verified %}
+        document.getElementById("otpSection").style.display = "block";
+        updateVerificationState(true, "Verified. You can now submit the form.");
+        {% endif %}
+      });
+    </script>
+  </body>
+</html>
